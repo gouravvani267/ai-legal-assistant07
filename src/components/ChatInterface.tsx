@@ -1,0 +1,179 @@
+import { useState, useRef } from "react";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Card } from "@/components/ui/card";
+import { Upload, Send, Paperclip, MessageCircle, Bot } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+
+interface Message {
+  id: string;
+  type: 'user' | 'assistant';
+  content: string;
+  timestamp: Date;
+}
+
+export const ChatInterface = () => {
+  const [messages, setMessages] = useState<Message[]>([
+    {
+      id: '1',
+      type: 'assistant',
+      content: "Hello! I'm your AI Legal Assistant. I can help you understand Indian and global laws in simple language. You can ask me questions or upload legal documents for analysis. How can I help you today?",
+      timestamp: new Date()
+    }
+  ]);
+  const [input, setInput] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const { toast } = useToast();
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!input.trim()) return;
+
+    const userMessage: Message = {
+      id: Date.now().toString(),
+      type: 'user',
+      content: input,
+      timestamp: new Date()
+    };
+
+    setMessages(prev => [...prev, userMessage]);
+    setInput("");
+    setIsLoading(true);
+
+    // Simulate AI response
+    setTimeout(() => {
+      const aiResponse: Message = {
+        id: (Date.now() + 1).toString(),
+        type: 'assistant',
+        content: `I understand you're asking about: "${input}". This appears to be a legal matter that may involve [relevant legal sections]. Let me break this down in simple terms:\n\n1. **Key Legal Principle**: [Explanation in simple language]\n2. **Applicable Laws**: [Relevant sections]\n3. **Your Rights**: [Clear explanation]\n4. **Next Steps**: [Actionable advice]\n\nWould you like me to explain any specific part in more detail?`,
+        timestamp: new Date()
+      };
+      setMessages(prev => [...prev, aiResponse]);
+      setIsLoading(false);
+    }, 2000);
+  };
+
+  const handleFileUpload = () => {
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      toast({
+        title: "Document uploaded",
+        description: `${file.name} has been uploaded for analysis.`,
+      });
+      
+      const uploadMessage: Message = {
+        id: Date.now().toString(),
+        type: 'user',
+        content: `📄 Uploaded document: ${file.name}`,
+        timestamp: new Date()
+      };
+      
+      setMessages(prev => [...prev, uploadMessage]);
+    }
+  };
+
+  return (
+    <div className="flex flex-col h-full max-w-4xl mx-auto">
+      {/* Chat Messages */}
+      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {messages.map((message) => (
+          <div
+            key={message.id}
+            className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}
+          >
+            <div className={`flex items-start space-x-3 max-w-[80%] ${message.type === 'user' ? 'flex-row-reverse space-x-reverse' : ''}`}>
+              <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+                message.type === 'user' 
+                  ? 'bg-chat-user text-chat-user-foreground' 
+                  : 'bg-chat-assistant text-chat-assistant-foreground'
+              }`}>
+                {message.type === 'user' ? <MessageCircle className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+              </div>
+              <Card className={`p-4 ${
+                message.type === 'user' 
+                  ? 'bg-chat-user text-chat-user-foreground' 
+                  : 'bg-chat-assistant text-chat-assistant-foreground'
+              }`}>
+                <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                <span className="text-xs opacity-70 mt-2 block">
+                  {message.timestamp.toLocaleTimeString()}
+                </span>
+              </Card>
+            </div>
+          </div>
+        ))}
+        
+        {isLoading && (
+          <div className="flex justify-start">
+            <div className="flex items-start space-x-3 max-w-[80%]">
+              <div className="flex-shrink-0 w-8 h-8 rounded-full bg-chat-assistant text-chat-assistant-foreground flex items-center justify-center">
+                <Bot className="w-4 h-4" />
+              </div>
+              <Card className="p-4 bg-chat-assistant text-chat-assistant-foreground">
+                <div className="flex space-x-1">
+                  <div className="w-2 h-2 bg-primary rounded-full animate-pulse"></div>
+                  <div className="w-2 h-2 bg-primary rounded-full animate-pulse" style={{ animationDelay: '0.2s' }}></div>
+                  <div className="w-2 h-2 bg-primary rounded-full animate-pulse" style={{ animationDelay: '0.4s' }}></div>
+                </div>
+              </Card>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Input Area */}
+      <div className="border-t bg-background p-4">
+        <form onSubmit={handleSubmit} className="flex flex-col space-y-3">
+          <div className="flex items-end space-x-2">
+            <div className="flex-1">
+              <Textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Ask me any legal question or describe your situation..."
+                className="min-h-[60px] resize-none"
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault();
+                    handleSubmit(e);
+                  }
+                }}
+              />
+            </div>
+            <div className="flex flex-col space-y-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                onClick={handleFileUpload}
+                title="Upload document"
+              >
+                <Paperclip className="h-4 w-4" />
+              </Button>
+              <Button type="submit" size="icon" disabled={!input.trim() || isLoading}>
+                <Send className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+          
+          <div className="flex items-center justify-between text-xs text-muted-foreground">
+            <span>Press Enter to send, Shift+Enter for new line</span>
+            <span>Free prompts: 15/20 remaining</span>
+          </div>
+        </form>
+        
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileChange}
+          accept=".pdf,.doc,.docx,.txt"
+          className="hidden"
+        />
+      </div>
+    </div>
+  );
+};

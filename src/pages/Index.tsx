@@ -1,12 +1,40 @@
-// Update this page (the content is just a fallback if you fail to update the page)
+import { useState } from "react";
+import { LegalHeader } from "@/components/LegalHeader";
+import { WelcomeSection } from "@/components/WelcomeSection";
+import { ChatInterface } from "@/components/ChatInterface";
+import { PricingSection } from "@/components/PricingSection";
 
 const Index = () => {
+  const [showChat, setShowChat] = useState(false);
+
   return (
-    <div className="min-h-screen flex items-center justify-center bg-background">
-      <div className="text-center">
-        <h1 className="text-4xl font-bold mb-4">Welcome to Your Blank App</h1>
-        <p className="text-xl text-muted-foreground">Start building your amazing project here!</p>
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/30">
+      <LegalHeader />
+      
+      <div className="flex flex-col min-h-[calc(100vh-4rem)]">
+        {!showChat ? (
+          <>
+            <WelcomeSection onStartChat={() => setShowChat(true)} />
+            <PricingSection />
+          </>
+        ) : (
+          <ChatInterface />
+        )}
       </div>
+      
+      {/* Mobile-optimized floating action */}
+      {!showChat && (
+        <div className="fixed bottom-6 right-6 md:hidden">
+          <button
+            onClick={() => setShowChat(true)}
+            className="bg-gradient-to-r from-primary to-primary-glow text-primary-foreground p-4 rounded-full shadow-lg hover:shadow-xl transition-all duration-300"
+          >
+            <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-4l-4 4v-4z" />
+            </svg>
+          </button>
+        </div>
+      )}
     </div>
   );
 };
