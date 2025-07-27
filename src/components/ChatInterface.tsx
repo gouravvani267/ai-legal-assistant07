@@ -100,11 +100,22 @@ export const ChatInterface = () => {
     }
   };
 
-  const handleSpeechToggle = () => {
+  const handleSpeechToggle = async () => {
+    console.log('Speech toggle clicked, isListening:', isListening, 'speechSupported:', speechSupported);
+    
+    if (!speechSupported) {
+      toast({
+        title: "Voice input not supported",
+        description: "Your browser doesn't support voice input. Please try Chrome, Edge, or Safari.",
+        variant: "destructive",
+      });
+      return;
+    }
+    
     if (isListening) {
       stopListening();
     } else {
-      startListening();
+      await startListening();
     }
   };
 
@@ -179,6 +190,15 @@ export const ChatInterface = () => {
           </div>
         )}
       </div>
+
+      {/* Debug info for voice input */}
+      {process.env.NODE_ENV === 'development' && (
+        <div className="p-2 bg-muted/50 text-xs">
+          <p>Voice Debug: Supported: {speechSupported ? 'Yes' : 'No'}, Listening: {isListening ? 'Yes' : 'No'}</p>
+          <p>Location: {window.location.protocol}</p>
+          <p>User Agent: {navigator.userAgent.includes('Chrome') ? 'Chrome' : navigator.userAgent.includes('Safari') ? 'Safari' : 'Other'}</p>
+        </div>
+      )}
 
       {/* Input Area */}
       <div className="border-t bg-background p-4">
