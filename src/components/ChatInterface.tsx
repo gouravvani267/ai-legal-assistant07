@@ -1,15 +1,21 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { Upload, Send, Paperclip, MessageCircle, Bot } from "lucide-react";
+import { Upload, Send, Paperclip, MessageCircle, Bot, Mic, MicOff } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { DeepseekService, type DeepseekMessage } from "@/services/deepseekService";
+import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
 
 interface Message {
   id: string;
   type: 'user' | 'assistant';
   content: string;
   timestamp: Date;
+}
+
+interface ConversationHistory {
+  messages: DeepseekMessage[];
 }
 
 export const ChatInterface = () => {
@@ -23,8 +29,26 @@ export const ChatInterface = () => {
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [conversationHistory, setConversationHistory] = useState<DeepseekMessage[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  
+  // Speech recognition
+  const {
+    isListening,
+    transcript,
+    isSupported: speechSupported,
+    startListening,
+    stopListening,
+    resetTranscript,
+  } = useSpeechRecognition();
+
+  // Update input when speech transcript changes
+  useEffect(() => {
+    if (transcript) {
+      setInput(transcript);
+    }
+  }, [transcript]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -38,20 +62,50 @@ export const ChatInterface = () => {
     };
 
     setMessages(prev => [...prev, userMessage]);
+    
+    // Add to conversation history for context
+    const newUserMessage: DeepseekMessage = { role: 'user', content: input };
+    const updatedHistory = [...conversationHistory, newUserMessage];
+    setConversationHistory(updatedHistory);
+    
     setInput("");
     setIsLoading(true);
+    resetTranscript(); // Clear speech transcript
 
-    // Simulate AI response
-    setTimeout(() => {
-      const aiResponse: Message = {
+    try {
+      const aiResponse = await DeepseekService.getLegalAdvice(input, conversationHistory);
+      
+      const assistantMessage: Message = {
         id: (Date.now() + 1).toString(),
         type: 'assistant',
-        content: `I understand you're asking about: "${input}". This appears to be a legal matter that may involve [relevant legal sections]. Let me break this down in simple terms:\n\n1. **Key Legal Principle**: [Explanation in simple language]\n2. **Applicable Laws**: [Relevant sections]\n3. **Your Rights**: [Clear explanation]\n4. **Next Steps**: [Actionable advice]\n\nWould you like me to explain any specific part in more detail?`,
+        content: aiResponse,
         timestamp: new Date()
       };
-      setMessages(prev => [...prev, aiResponse]);
+      
+      setMessages(prev => [...prev, assistantMessage]);
+      
+      // Add AI response to conversation history
+      const assistantHistoryMessage: DeepseekMessage = { role: 'assistant', content: aiResponse };
+      setConversationHistory([...updatedHistory, assistantHistoryMessage]);
+      
+    } catch (error) {
+      console.error('Error getting AI response:', error);
+      toast({
+        title: "Error",
+        description: "Failed to get AI response. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
       setIsLoading(false);
-    }, 2000);
+    }
+  };
+
+  const handleSpeechToggle = () => {
+    if (isListening) {
+      stopListening();
+    } else {
+      startListening();
+    }
   };
 
   const handleFileUpload = () => {
@@ -134,8 +188,8 @@ export const ChatInterface = () => {
               <Textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder="Ask me any legal question or describe your situation..."
-                className="min-h-[60px] resize-none"
+                placeholder={isListening ? "Listening... Speak now" : "Ask me any legal question or describe your situation..."}
+                className={`min-h-[60px] resize-none ${isListening ? 'border-primary bg-primary/5' : ''}`}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -145,6 +199,18 @@ export const ChatInterface = () => {
               />
             </div>
             <div className="flex flex-col space-y-2">
+              {speechSupported && (
+                <Button
+                  type="button"
+                  variant={isListening ? "default" : "outline"}
+                  size="icon"
+                  onClick={handleSpeechToggle}
+                  title={isListening ? "Stop listening" : "Start voice input"}
+                  className={isListening ? 'bg-primary text-primary-foreground animate-pulse' : ''}
+                >
+                  {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="outline"
@@ -161,7 +227,14 @@ export const ChatInterface = () => {
           </div>
           
           <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <span>Press Enter to send, Shift+Enter for new line</span>
+            <div className="flex items-center space-x-4">
+              <span>Press Enter to send, Shift+Enter for new line</span>
+              {speechSupported && (
+                <span className={isListening ? 'text-primary font-medium' : ''}>
+                  {isListening ? '🎤 Listening...' : '🎤 Voice input available'}
+                </span>
+              )}
+            </div>
             <span>Free prompts: 15/20 remaining</span>
           </div>
         </form>
