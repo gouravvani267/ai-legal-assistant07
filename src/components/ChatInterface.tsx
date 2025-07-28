@@ -157,8 +157,22 @@ export const ChatInterface = () => {
       return;
     }
 
+    // Clean text for speech - remove markdown, symbols, and format for natural speech
+    const cleanText = text
+      .replace(/\*\*(.*?)\*\*/g, '$1') // Remove bold markdown
+      .replace(/\*(.*?)\*/g, '$1') // Remove italic markdown
+      .replace(/\[(.*?)\]\(.*?\)/g, '$1') // Remove links, keep text
+      .replace(/#{1,6}\s/g, '') // Remove headers
+      .replace(/`{1,3}(.*?)`{1,3}/g, '$1') // Remove code blocks
+      .replace(/[•\-\*]\s/g, '') // Remove bullet points
+      .replace(/\n{2,}/g, '. ') // Replace multiple newlines with periods
+      .replace(/\n/g, ' ') // Replace single newlines with spaces
+      .replace(/\s{2,}/g, ' ') // Remove multiple spaces
+      .replace(/([.!?])\s*([A-Z])/g, '$1 $2') // Ensure space after sentences
+      .trim();
+
     // Create new utterance
-    const utterance = new SpeechSynthesisUtterance(text);
+    const utterance = new SpeechSynthesisUtterance(cleanText);
     utterance.rate = 0.9;
     utterance.pitch = 1.0;
     utterance.volume = 0.8;
