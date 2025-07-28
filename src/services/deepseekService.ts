@@ -1,5 +1,5 @@
-const DEEPSEEK_API_KEY = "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";
-const DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions";
+const GROQ_API_KEY = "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";
+const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
 
 export interface DeepseekMessage {
   role: 'system' | 'user' | 'assistant';
@@ -36,14 +36,14 @@ Remember: You're helping common people understand their legal rights and options
     ];
 
     try {
-      const response = await fetch(DEEPSEEK_API_URL, {
+      const response = await fetch(GROQ_API_URL, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': `Bearer ${DEEPSEEK_API_KEY}`,
+          'Authorization': `Bearer ${GROQ_API_KEY}`,
         },
         body: JSON.stringify({
-          model: 'deepseek-chat',
+          model: 'llama-3.1-70b-versatile',
           messages: messages,
           max_tokens: 1500,
           temperature: 0.7,
