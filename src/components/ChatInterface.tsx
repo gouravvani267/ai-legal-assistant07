@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { Upload, Send, Paperclip, MessageCircle, Bot, Mic, MicOff } from "lucide-react";
+import { Upload, Send, Paperclip, MessageCircle, Bot, Mic, MicOff, Volume2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { DeepseekService, type DeepseekMessage } from "@/services/deepseekService";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
@@ -30,7 +30,9 @@ export const ChatInterface = () => {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [conversationHistory, setConversationHistory] = useState<DeepseekMessage[]>([]);
+  const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const speechSynthesisRef = useRef<SpeechSynthesisUtterance | null>(null);
   const { toast } = useToast();
   
   // Speech recognition
@@ -115,8 +117,75 @@ export const ChatInterface = () => {
     if (isListening) {
       stopListening();
     } else {
-      await startListening();
+      try {
+        resetTranscript();
+        await startListening();
+        toast({
+          title: "Voice input started",
+          description: "Speak now, I'm listening...",
+        });
+      } catch (error) {
+        console.error('Error starting speech recognition:', error);
+        toast({
+          title: "Voice input failed",
+          description: "Could not start voice input. Please try again.",
+          variant: "destructive",
+        });
+      }
     }
+  };
+
+  const handleTextToSpeech = (messageId: string, text: string) => {
+    // Stop any current speech
+    if (speechSynthesisRef.current) {
+      speechSynthesis.cancel();
+      setSpeakingMessageId(null);
+    }
+
+    // If clicking the same message that's speaking, just stop
+    if (speakingMessageId === messageId) {
+      return;
+    }
+
+    // Check if speech synthesis is supported
+    if (!('speechSynthesis' in window)) {
+      toast({
+        title: "Text-to-speech not supported",
+        description: "Your browser doesn't support text-to-speech.",
+        variant: "destructive",
+      });
+      return;
+    }
+
+    // Create new utterance
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.rate = 0.9;
+    utterance.pitch = 1.0;
+    utterance.volume = 0.8;
+
+    // Set event handlers
+    utterance.onstart = () => {
+      setSpeakingMessageId(messageId);
+    };
+
+    utterance.onend = () => {
+      setSpeakingMessageId(null);
+      speechSynthesisRef.current = null;
+    };
+
+    utterance.onerror = () => {
+      setSpeakingMessageId(null);
+      speechSynthesisRef.current = null;
+      toast({
+        title: "Speech error",
+        description: "Could not read the message aloud.",
+        variant: "destructive",
+      });
+    };
+
+    // Start speaking
+    speechSynthesisRef.current = utterance;
+    speechSynthesis.speak(utterance);
   };
 
   const handleFileUpload = () => {
@@ -164,7 +233,20 @@ export const ChatInterface = () => {
                   ? 'bg-chat-user text-chat-user-foreground' 
                   : 'bg-chat-assistant text-chat-assistant-foreground'
               }`}>
-                <p className="text-sm whitespace-pre-wrap">{message.content}</p>
+                <div className="flex justify-between items-start">
+                  <p className="text-sm whitespace-pre-wrap flex-1">{message.content}</p>
+                  {message.type === 'assistant' && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleTextToSpeech(message.id, message.content)}
+                      className={`ml-2 h-6 w-6 p-0 ${speakingMessageId === message.id ? 'text-primary' : 'opacity-60 hover:opacity-100'}`}
+                      title={speakingMessageId === message.id ? "Stop speaking" : "Read aloud"}
+                    >
+                      <Volume2 className="h-3 w-3" />
+                    </Button>
+                  )}
+                </div>
                 <span className="text-xs opacity-70 mt-2 block">
                   {message.timestamp.toLocaleTimeString()}
                 </span>
