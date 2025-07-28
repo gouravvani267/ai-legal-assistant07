@@ -1,4 +1,4 @@
-const DEEPSEEK_API_KEY = "sk-e0c475676854456cb8e19f37bc557d76";
+const DEEPSEEK_API_KEY = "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";
 const DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions";
 
 export interface DeepseekMessage {
