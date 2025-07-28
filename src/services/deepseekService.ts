@@ -43,7 +43,7 @@ Remember: You're helping common people understand their legal rights and options
           'Authorization': `Bearer ${GROQ_API_KEY}`,
         },
         body: JSON.stringify({
-          model: 'llama-3.1-70b-versatile',
+          model: 'llama-3.1-8b-instant',
           messages: messages,
           max_tokens: 1500,
           temperature: 0.7,
