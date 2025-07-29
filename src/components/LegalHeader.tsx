@@ -1,7 +1,22 @@
 import { Scale, Menu, User } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { AboutDialog } from "@/components/AboutDialog";
+import { SignInDialog } from "@/components/SignInDialog";
 
-export const LegalHeader = () => {
+interface LegalHeaderProps {
+  onShowPricing?: () => void;
+}
+
+export const LegalHeader = ({ onShowPricing }: LegalHeaderProps) => {
+  const scrollToPricing = () => {
+    const pricingSection = document.getElementById('pricing-section');
+    if (pricingSection) {
+      pricingSection.scrollIntoView({ behavior: 'smooth' });
+    } else if (onShowPricing) {
+      onShowPricing();
+    }
+  };
+
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-16 items-center justify-between px-4">
@@ -22,16 +37,29 @@ export const LegalHeader = () => {
         </div>
 
         <div className="flex items-center space-x-2">
-          <Button variant="ghost" size="sm" className="hidden md:flex">
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="hidden md:flex"
+            onClick={scrollToPricing}
+          >
             Pricing
           </Button>
-          <Button variant="ghost" size="sm" className="hidden md:flex">
-            About
-          </Button>
-          <Button variant="outline" size="sm">
-            <User className="h-4 w-4 mr-2" />
-            Sign In
-          </Button>
+          <AboutDialog
+            trigger={
+              <Button variant="ghost" size="sm" className="hidden md:flex">
+                About
+              </Button>
+            }
+          />
+          <SignInDialog
+            trigger={
+              <Button variant="outline" size="sm">
+                <User className="h-4 w-4 mr-2" />
+                Sign In
+              </Button>
+            }
+          />
           <Button size="sm" className="md:hidden">
             <Menu className="h-4 w-4" />
           </Button>

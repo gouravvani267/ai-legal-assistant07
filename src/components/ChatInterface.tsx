@@ -226,42 +226,42 @@ export const ChatInterface = () => {
   };
 
   return (
-    <div className="flex flex-col h-full max-w-4xl mx-auto">
+    <div className="flex flex-col h-full max-w-4xl mx-auto min-h-0">
       {/* Chat Messages */}
-      <div className="flex-1 overflow-y-auto p-4 space-y-4">
+      <div className="flex-1 overflow-y-auto p-3 md:p-4 space-y-3 md:space-y-4 min-h-0">
         {messages.map((message) => (
           <div
             key={message.id}
             className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}
           >
-            <div className={`flex items-start space-x-3 max-w-[80%] ${message.type === 'user' ? 'flex-row-reverse space-x-reverse' : ''}`}>
-              <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center ${
+            <div className={`flex items-start space-x-2 md:space-x-3 max-w-[85%] md:max-w-[80%] ${message.type === 'user' ? 'flex-row-reverse space-x-reverse' : ''}`}>
+              <div className={`flex-shrink-0 w-7 h-7 md:w-8 md:h-8 rounded-full flex items-center justify-center ${
                 message.type === 'user' 
                   ? 'bg-chat-user text-chat-user-foreground' 
                   : 'bg-chat-assistant text-chat-assistant-foreground'
               }`}>
-                {message.type === 'user' ? <MessageCircle className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+                {message.type === 'user' ? <MessageCircle className="w-3 h-3 md:w-4 md:h-4" /> : <Bot className="w-3 h-3 md:w-4 md:h-4" />}
               </div>
-              <Card className={`p-4 ${
+              <Card className={`p-3 md:p-4 ${
                 message.type === 'user' 
                   ? 'bg-chat-user text-chat-user-foreground' 
                   : 'bg-chat-assistant text-chat-assistant-foreground'
               }`}>
                 <div className="flex justify-between items-start">
-                  <p className="text-sm whitespace-pre-wrap flex-1">{message.content}</p>
+                  <p className="text-sm md:text-base whitespace-pre-wrap flex-1">{message.content}</p>
                   {message.type === 'assistant' && (
                     <Button
                       variant="ghost"
                       size="sm"
                       onClick={() => handleTextToSpeech(message.id, message.content)}
-                      className={`ml-2 h-6 w-6 p-0 ${speakingMessageId === message.id ? 'text-primary' : 'opacity-60 hover:opacity-100'}`}
+                      className={`ml-2 h-5 w-5 md:h-6 md:w-6 p-0 ${speakingMessageId === message.id ? 'text-primary' : 'opacity-60 hover:opacity-100'}`}
                       title={speakingMessageId === message.id ? "Stop speaking" : "Read aloud"}
                     >
                       <Volume2 className="h-3 w-3" />
                     </Button>
                   )}
                 </div>
-                <span className="text-xs opacity-70 mt-2 block">
+                <span className="text-xs opacity-70 mt-1 md:mt-2 block">
                   {message.timestamp.toLocaleTimeString()}
                 </span>
               </Card>
@@ -297,15 +297,15 @@ export const ChatInterface = () => {
       )}
 
       {/* Input Area */}
-      <div className="border-t bg-background p-4">
-        <form onSubmit={handleSubmit} className="flex flex-col space-y-3">
+      <div className="border-t bg-background p-3 md:p-4 flex-shrink-0">
+        <form onSubmit={handleSubmit} className="flex flex-col space-y-2 md:space-y-3">
           <div className="flex items-end space-x-2">
             <div className="flex-1">
               <Textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder={isListening ? "Listening... Speak now" : "Ask me any legal question or describe your situation..."}
-                className={`min-h-[60px] resize-none ${isListening ? 'border-primary bg-primary/5' : ''}`}
+                placeholder={isListening ? "Listening... Speak now" : "Ask me any legal question..."}
+                className={`min-h-[50px] md:min-h-[60px] resize-none text-sm md:text-base ${isListening ? 'border-primary bg-primary/5' : ''}`}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -314,7 +314,7 @@ export const ChatInterface = () => {
                 }}
               />
             </div>
-            <div className="flex flex-col space-y-2">
+            <div className="flex flex-col space-y-1 md:space-y-2">
               {speechSupported && (
                 <Button
                   type="button"
@@ -322,9 +322,9 @@ export const ChatInterface = () => {
                   size="icon"
                   onClick={handleSpeechToggle}
                   title={isListening ? "Stop listening" : "Start voice input"}
-                  className={isListening ? 'bg-primary text-primary-foreground animate-pulse' : ''}
+                  className={`h-8 w-8 md:h-10 md:w-10 ${isListening ? 'bg-primary text-primary-foreground animate-pulse' : ''}`}
                 >
-                  {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  {isListening ? <MicOff className="h-3 w-3 md:h-4 md:w-4" /> : <Mic className="h-3 w-3 md:h-4 md:w-4" />}
                 </Button>
               )}
               <Button
@@ -333,25 +333,27 @@ export const ChatInterface = () => {
                 size="icon"
                 onClick={handleFileUpload}
                 title="Upload document"
+                className="h-8 w-8 md:h-10 md:w-10"
               >
-                <Paperclip className="h-4 w-4" />
+                <Paperclip className="h-3 w-3 md:h-4 md:w-4" />
               </Button>
-              <Button type="submit" size="icon" disabled={!input.trim() || isLoading}>
-                <Send className="h-4 w-4" />
+              <Button type="submit" size="icon" disabled={!input.trim() || isLoading} className="h-8 w-8 md:h-10 md:w-10">
+                <Send className="h-3 w-3 md:h-4 md:w-4" />
               </Button>
             </div>
           </div>
           
-          <div className="flex items-center justify-between text-xs text-muted-foreground">
-            <div className="flex items-center space-x-4">
-              <span>Press Enter to send, Shift+Enter for new line</span>
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground space-y-1 sm:space-y-0">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:space-x-4 space-y-1 sm:space-y-0">
+              <span className="hidden sm:inline">Press Enter to send, Shift+Enter for new line</span>
+              <span className="sm:hidden">Enter to send, Shift+Enter for new line</span>
               {speechSupported && (
                 <span className={isListening ? 'text-primary font-medium' : ''}>
-                  {isListening ? '🎤 Listening...' : '🎤 Voice input available'}
+                  {isListening ? '🎤 Listening...' : '🎤 Voice available'}
                 </span>
               )}
             </div>
-            <span>Free prompts: 15/20 remaining</span>
+            <span className="text-right">Free prompts: 15/20</span>
           </div>
         </form>
         
