@@ -226,9 +226,9 @@ export const ChatInterface = () => {
   };
 
   return (
-    <div className="flex flex-col h-full max-w-4xl mx-auto min-h-0">
+    <div className="flex flex-col h-screen max-w-4xl mx-auto">
       {/* Chat Messages */}
-      <div className="flex-1 overflow-y-auto p-3 md:p-4 space-y-3 md:space-y-4 min-h-0">
+      <div className="flex-1 overflow-y-auto p-2 md:p-4 space-y-3 md:space-y-4 pb-2">
         {messages.map((message) => (
           <div
             key={message.id}
@@ -296,16 +296,17 @@ export const ChatInterface = () => {
         </div>
       )}
 
-      {/* Input Area */}
-      <div className="border-t bg-background p-3 md:p-4 flex-shrink-0">
-        <form onSubmit={handleSubmit} className="flex flex-col space-y-2 md:space-y-3">
-          <div className="flex items-end space-x-2">
-            <div className="flex-1">
+      {/* ChatGPT-style Input Area */}
+      <div className="p-3 md:p-4 border-t bg-background/95 backdrop-blur-sm">
+        <div className="max-w-3xl mx-auto">
+          <form onSubmit={handleSubmit} className="relative">
+            {/* Main input container with ChatGPT-style design */}
+            <div className="relative flex items-center bg-background border border-border rounded-xl shadow-sm hover:shadow-md transition-shadow focus-within:shadow-md focus-within:border-primary/50">
               <Textarea
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
-                placeholder={isListening ? "Listening... Speak now" : "Ask me any legal question..."}
-                className={`min-h-[50px] md:min-h-[60px] resize-none text-sm md:text-base ${isListening ? 'border-primary bg-primary/5' : ''}`}
+                placeholder={isListening ? "Listening... Speak now" : "Message Legal AI Assistant..."}
+                className={`flex-1 min-h-[44px] max-h-32 p-3 pr-16 md:pr-20 resize-none border-0 bg-transparent focus-visible:ring-0 focus-visible:ring-offset-0 text-sm md:text-base placeholder:text-muted-foreground ${isListening ? 'bg-primary/5' : ''}`}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && !e.shiftKey) {
                     e.preventDefault();
@@ -313,49 +314,57 @@ export const ChatInterface = () => {
                   }
                 }}
               />
-            </div>
-            <div className="flex flex-col space-y-1 md:space-y-2">
-              {speechSupported && (
+              
+              {/* Action buttons - ChatGPT style */}
+              <div className="absolute right-2 flex items-center space-x-1">
+                {speechSupported && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleSpeechToggle}
+                    title={isListening ? "Stop listening" : "Start voice input"}
+                    className={`h-8 w-8 p-0 hover:bg-muted ${isListening ? 'text-primary animate-pulse' : 'text-muted-foreground hover:text-foreground'}`}
+                  >
+                    {isListening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+                  </Button>
+                )}
                 <Button
                   type="button"
-                  variant={isListening ? "default" : "outline"}
-                  size="icon"
-                  onClick={handleSpeechToggle}
-                  title={isListening ? "Stop listening" : "Start voice input"}
-                  className={`h-8 w-8 md:h-10 md:w-10 ${isListening ? 'bg-primary text-primary-foreground animate-pulse' : ''}`}
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleFileUpload}
+                  title="Upload document"
+                  className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground hover:bg-muted"
                 >
-                  {isListening ? <MicOff className="h-3 w-3 md:h-4 md:w-4" /> : <Mic className="h-3 w-3 md:h-4 md:w-4" />}
+                  <Paperclip className="h-4 w-4" />
                 </Button>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                onClick={handleFileUpload}
-                title="Upload document"
-                className="h-8 w-8 md:h-10 md:w-10"
-              >
-                <Paperclip className="h-3 w-3 md:h-4 md:w-4" />
-              </Button>
-              <Button type="submit" size="icon" disabled={!input.trim() || isLoading} className="h-8 w-8 md:h-10 md:w-10">
-                <Send className="h-3 w-3 md:h-4 md:w-4" />
-              </Button>
+                <Button 
+                  type="submit" 
+                  size="sm" 
+                  disabled={!input.trim() || isLoading}
+                  className="h-8 w-8 p-0 rounded-lg"
+                  title="Send message"
+                >
+                  <Send className="h-4 w-4" />
+                </Button>
+              </div>
             </div>
-          </div>
-          
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between text-xs text-muted-foreground space-y-1 sm:space-y-0">
-            <div className="flex flex-col sm:flex-row sm:items-center sm:space-x-4 space-y-1 sm:space-y-0">
-              <span className="hidden sm:inline">Press Enter to send, Shift+Enter for new line</span>
-              <span className="sm:hidden">Enter to send, Shift+Enter for new line</span>
-              {speechSupported && (
-                <span className={isListening ? 'text-primary font-medium' : ''}>
-                  {isListening ? '🎤 Listening...' : '🎤 Voice available'}
-                </span>
-              )}
+            
+            {/* Footer info - subtle and compact */}
+            <div className="flex justify-between items-center mt-2 px-1">
+              <div className="flex items-center space-x-3 text-xs text-muted-foreground">
+                {speechSupported && (
+                  <span className={isListening ? 'text-primary font-medium' : ''}>
+                    {isListening ? '🎤 Listening' : '🎤 Voice'}
+                  </span>
+                )}
+                <span className="hidden sm:inline">Enter to send • Shift+Enter for new line</span>
+              </div>
+              <span className="text-xs text-muted-foreground">15/20 free</span>
             </div>
-            <span className="text-right">Free prompts: 15/20</span>
-          </div>
-        </form>
+          </form>
+        </div>
         
         <input
           type="file"
