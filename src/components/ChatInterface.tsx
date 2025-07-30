@@ -228,7 +228,7 @@ export const ChatInterface = () => {
   return (
     <div className="flex flex-col h-screen max-w-4xl mx-auto">
       {/* Chat Messages */}
-      <div className="flex-1 overflow-y-auto p-2 md:p-4 space-y-3 md:space-y-4 pb-2">
+      <div className="flex-1 overflow-y-auto p-2 md:p-4 space-y-3 md:space-y-4 pb-1">
         {messages.map((message) => (
           <div
             key={message.id}
@@ -297,7 +297,7 @@ export const ChatInterface = () => {
       )}
 
       {/* ChatGPT-style Input Area */}
-      <div className="p-3 md:p-4 border-t bg-background/95 backdrop-blur-sm">
+      <div className="p-2 md:p-3 border-t bg-background/95 backdrop-blur-sm">
         <div className="max-w-3xl mx-auto">
           <form onSubmit={handleSubmit} className="relative">
             {/* Main input container with ChatGPT-style design */}
