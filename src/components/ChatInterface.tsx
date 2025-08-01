@@ -2,24 +2,24 @@ import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { Upload, Send, Paperclip, MessageCircle, Bot, Mic, MicOff, Volume2 } from "lucide-react";
+import { Upload, Send, Paperclip, MessageCircle, Bot, Mic, MicOff, Volume2, LogOut } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { DeepseekService, type DeepseekMessage } from "@/services/deepseekService";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
+import { useAuth } from "@/hooks/useAuth";
+import { useConversations } from "@/hooks/useConversations";
+import { useFileUpload } from "@/hooks/useFileUpload";
+import { AuthDialog } from "@/components/AuthDialog";
 
-interface Message {
+interface DisplayMessage {
   id: string;
   type: 'user' | 'assistant';
   content: string;
   timestamp: Date;
 }
 
-interface ConversationHistory {
-  messages: DeepseekMessage[];
-}
-
 export const ChatInterface = () => {
-  const [messages, setMessages] = useState<Message[]>([
+  const [displayMessages, setDisplayMessages] = useState<DisplayMessage[]>([
     {
       id: '1',
       type: 'assistant',
@@ -29,11 +29,21 @@ export const ChatInterface = () => {
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
-  const [conversationHistory, setConversationHistory] = useState<DeepseekMessage[]>([]);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [showAuthDialog, setShowAuthDialog] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const speechSynthesisRef = useRef<SpeechSynthesisUtterance | null>(null);
   const { toast } = useToast();
+  
+  // Auth and data hooks
+  const { user, signOut } = useAuth();
+  const { 
+    messages, 
+    currentConversationId, 
+    addMessage, 
+    startNewConversation 
+  } = useConversations(user?.id);
+  const { uploadFile, uploading } = useFileUpload(user?.id);
   
   // Speech recognition
   const {
@@ -52,49 +62,77 @@ export const ChatInterface = () => {
     }
   }, [transcript]);
 
+  // Convert DB messages to display format
+  useEffect(() => {
+    const convertedMessages: DisplayMessage[] = messages.map(msg => ({
+      id: msg.id,
+      type: msg.role as 'user' | 'assistant',
+      content: msg.content,
+      timestamp: new Date(msg.created_at)
+    }));
+    
+    if (convertedMessages.length === 0) {
+      // Show welcome message if no messages
+      setDisplayMessages([{
+        id: '1',
+        type: 'assistant',
+        content: "Hello! I'm your AI Legal Assistant. I can help you understand Indian and global laws in simple language. You can ask me questions or upload legal documents for analysis. How can I help you today?",
+        timestamp: new Date()
+      }]);
+    } else {
+      setDisplayMessages(convertedMessages);
+    }
+  }, [messages]);
+
+  // Start new conversation if user is logged in and no current conversation
+  useEffect(() => {
+    if (user && !currentConversationId) {
+      startNewConversation();
+    }
+  }, [user, currentConversationId, startNewConversation]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim()) return;
 
-    const userMessage: Message = {
-      id: Date.now().toString(),
-      type: 'user',
-      content: input,
-      timestamp: new Date()
-    };
+    // Check if user is authenticated
+    if (!user) {
+      setShowAuthDialog(true);
+      return;
+    }
 
-    setMessages(prev => [...prev, userMessage]);
-    
-    // Add to conversation history for context
-    const newUserMessage: DeepseekMessage = { role: 'user', content: input };
-    const updatedHistory = [...conversationHistory, newUserMessage];
-    setConversationHistory(updatedHistory);
-    
+    // Ensure we have a conversation
+    if (!currentConversationId) {
+      const conversation = await startNewConversation();
+      if (!conversation) return;
+    }
+
+    const userInput = input;
     setInput("");
     setIsLoading(true);
-    resetTranscript(); // Clear speech transcript
+    resetTranscript();
 
     try {
-      const aiResponse = await DeepseekService.getLegalAdvice(input, conversationHistory);
+      // Save user message to database
+      await addMessage(currentConversationId!, 'user', userInput);
       
-      const assistantMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        type: 'assistant',
-        content: aiResponse,
-        timestamp: new Date()
-      };
+      // Get conversation history for AI context
+      const conversationHistory: DeepseekMessage[] = messages.slice(-10).map(msg => ({
+        role: msg.role as 'user' | 'assistant',
+        content: msg.content
+      }));
       
-      setMessages(prev => [...prev, assistantMessage]);
+      // Get AI response
+      const aiResponse = await DeepseekService.getLegalAdvice(userInput, conversationHistory);
       
-      // Add AI response to conversation history
-      const assistantHistoryMessage: DeepseekMessage = { role: 'assistant', content: aiResponse };
-      setConversationHistory([...updatedHistory, assistantHistoryMessage]);
+      // Save AI response to database
+      await addMessage(currentConversationId!, 'assistant', aiResponse);
       
     } catch (error) {
-      console.error('Error getting AI response:', error);
+      console.error('Error in chat:', error);
       toast({
         title: "Error",
-        description: "Failed to get AI response. Please try again.",
+        description: "Failed to process your message. Please try again.",
         variant: "destructive",
       });
     } finally {
@@ -206,30 +244,72 @@ export const ChatInterface = () => {
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      toast({
-        title: "Document uploaded",
-        description: `${file.name} has been uploaded for analysis.`,
-      });
+    if (!file) return;
+
+    // Check if user is authenticated
+    if (!user) {
+      setShowAuthDialog(true);
+      return;
+    }
+
+    // Ensure we have a conversation
+    if (!currentConversationId) {
+      const conversation = await startNewConversation();
+      if (!conversation) return;
+    }
+
+    try {
+      // Upload file to Supabase
+      const uploadedFile = await uploadFile(file);
       
-      const uploadMessage: Message = {
-        id: Date.now().toString(),
-        type: 'user',
-        content: `📄 Uploaded document: ${file.name}`,
-        timestamp: new Date()
-      };
-      
-      setMessages(prev => [...prev, uploadMessage]);
+      if (uploadedFile) {
+        // Add message about uploaded file
+        await addMessage(
+          currentConversationId!, 
+          'user', 
+          `📄 Uploaded document: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`
+        );
+      }
+    } catch (error) {
+      console.error('Error uploading file:', error);
+    }
+
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
     }
   };
 
   return (
     <div className="flex flex-col h-full max-w-4xl mx-auto min-h-0">
+      {/* Header with user info and sign out */}
+      {user && (
+        <div className="p-3 md:p-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-medium">
+                {user.email?.charAt(0).toUpperCase()}
+              </div>
+              <span className="text-sm text-muted-foreground">{user.email}</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={signOut}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <LogOut className="w-4 h-4 mr-2" />
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      )}
+      
       {/* Chat Messages */}
       <div className="flex-1 overflow-y-auto p-3 md:p-4 space-y-3 md:space-y-4 min-h-0">
-        {messages.map((message) => (
+        {displayMessages.map((message) => (
           <div
             key={message.id}
             className={`flex ${message.type === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -334,8 +414,13 @@ export const ChatInterface = () => {
                 onClick={handleFileUpload}
                 title="Upload document"
                 className="h-8 w-8 md:h-10 md:w-10"
+                disabled={uploading}
               >
-                <Paperclip className="h-3 w-3 md:h-4 md:w-4" />
+                {uploading ? (
+                  <div className="w-3 h-3 md:w-4 md:h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Paperclip className="h-3 w-3 md:h-4 md:w-4" />
+                )}
               </Button>
               <Button type="submit" size="icon" disabled={!input.trim() || isLoading} className="h-8 w-8 md:h-10 md:w-10">
                 <Send className="h-3 w-3 md:h-4 md:w-4" />
@@ -353,7 +438,18 @@ export const ChatInterface = () => {
                 </span>
               )}
             </div>
-            <span className="text-right">Free prompts: 15/20</span>
+            {user ? (
+              <span className="text-right">Logged in as {user.email}</span>
+            ) : (
+              <Button
+                variant="link"
+                size="sm"
+                onClick={() => setShowAuthDialog(true)}
+                className="text-xs h-auto p-0"
+              >
+                Sign in to save conversations
+              </Button>
+            )}
           </div>
         </form>
         
@@ -365,6 +461,9 @@ export const ChatInterface = () => {
           className="hidden"
         />
       </div>
+      
+      {/* Auth Dialog */}
+      <AuthDialog open={showAuthDialog} onOpenChange={setShowAuthDialog} />
     </div>
   );
 };
