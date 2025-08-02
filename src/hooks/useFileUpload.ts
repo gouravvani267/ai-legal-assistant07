@@ -30,7 +30,7 @@ export const useFileUpload = (userId?: string) => {
       if (uploadError) throw uploadError;
 
       // Save file metadata to database
-      const { data: documentData, error: dbError } = await supabase
+      const { data: documentData, error: dbError } = await (supabase as any)
         .from('documents')
         .insert([{
           user_id: userId,

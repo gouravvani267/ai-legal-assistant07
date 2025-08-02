@@ -31,7 +31,7 @@ export const useConversations = (userId?: string) => {
     
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('conversations')
         .select('*')
         .eq('user_id', userId)
@@ -55,7 +55,7 @@ export const useConversations = (userId?: string) => {
   const loadMessages = async (conversationId: string) => {
     setLoading(true);
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('messages')
         .select('*')
         .eq('conversation_id', conversationId)
@@ -81,7 +81,7 @@ export const useConversations = (userId?: string) => {
     if (!userId) return null;
     
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('conversations')
         .insert([{ user_id: userId, title }])
         .select()
@@ -105,7 +105,7 @@ export const useConversations = (userId?: string) => {
   // Add message to conversation
   const addMessage = async (conversationId: string, role: 'user' | 'assistant', content: string) => {
     try {
-      const { data, error } = await supabase
+      const { data, error } = await (supabase as any)
         .from('messages')
         .insert([{ conversation_id: conversationId, role, content }])
         .select()
@@ -116,7 +116,7 @@ export const useConversations = (userId?: string) => {
       setMessages(prev => [...prev, data]);
       
       // Update conversation updated_at
-      await supabase
+      await (supabase as any)
         .from('conversations')
         .update({ updated_at: new Date().toISOString() })
         .eq('id', conversationId);
