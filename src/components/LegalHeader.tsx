@@ -1,6 +1,8 @@
-import { Scale, Menu } from "lucide-react";
+import { Scale, Menu, User, LogOut } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { AboutDialog } from "@/components/AboutDialog";
+import { AuthDialog } from "@/components/AuthDialog";
+import { useAuth } from "@/hooks/useAuth";
 import { useState } from "react";
 
 interface LegalHeaderProps {
@@ -8,6 +10,9 @@ interface LegalHeaderProps {
 }
 
 export const LegalHeader = ({ onShowPricing }: LegalHeaderProps) => {
+  const { user, signOut, loading } = useAuth();
+  const [authDialogOpen, setAuthDialogOpen] = useState(false);
+
   const scrollToPricing = () => {
     const pricingSection = document.getElementById('pricing-section');
     if (pricingSection) {
@@ -15,6 +20,10 @@ export const LegalHeader = ({ onShowPricing }: LegalHeaderProps) => {
     } else if (onShowPricing) {
       onShowPricing();
     }
+  };
+
+  const handleSignOut = async () => {
+    await signOut();
   };
 
   return (
@@ -53,11 +62,42 @@ export const LegalHeader = ({ onShowPricing }: LegalHeaderProps) => {
             }
           />
           
+          {!loading && (
+            user ? (
+              <div className="flex items-center space-x-2">
+                <span className="text-sm text-muted-foreground hidden md:block">
+                  {user.email}
+                </span>
+                <Button 
+                  variant="outline" 
+                  size="sm"
+                  onClick={handleSignOut}
+                >
+                  <LogOut className="h-4 w-4 mr-2" />
+                  Sign Out
+                </Button>
+              </div>
+            ) : (
+              <Button 
+                variant="outline" 
+                size="sm"
+                onClick={() => setAuthDialogOpen(true)}
+              >
+                <User className="h-4 w-4 mr-2" />
+                Sign In
+              </Button>
+            )
+          )}
           <Button size="sm" className="md:hidden">
             <Menu className="h-4 w-4" />
           </Button>
         </div>
       </div>
+      
+      <AuthDialog 
+        open={authDialogOpen} 
+        onOpenChange={setAuthDialogOpen} 
+      />
     </header>
   );
 };

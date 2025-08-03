@@ -2,10 +2,14 @@ import { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { Send, Paperclip, MessageCircle, Bot, Mic, MicOff, Volume2 } from "lucide-react";
+import { Upload, Send, Paperclip, MessageCircle, Bot, Mic, MicOff, Volume2, LogOut } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { DeepseekService, type DeepseekMessage } from "@/services/deepseekService";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
+import { useAuth } from "@/hooks/useAuth";
+import { useConversations } from "@/hooks/useConversations";
+import { useFileUpload } from "@/hooks/useFileUpload";
+import { AuthDialog } from "@/components/AuthDialog";
 
 interface DisplayMessage {
   id: string;
@@ -19,16 +23,27 @@ export const ChatInterface = () => {
     {
       id: '1',
       type: 'assistant',
-      content: "Hello! I'm your AI Legal Assistant. I can help you understand Indian and global laws in simple language. You can ask me questions about legal matters. How can I help you today?",
+      content: "Hello! I'm your AI Legal Assistant. I can help you understand Indian and global laws in simple language. You can ask me questions or upload legal documents for analysis. How can I help you today?",
       timestamp: new Date()
     }
   ]);
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
+  const [showAuthDialog, setShowAuthDialog] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const speechSynthesisRef = useRef<SpeechSynthesisUtterance | null>(null);
   const { toast } = useToast();
+  
+  // Auth and data hooks
+  const { user, signOut } = useAuth();
+  const { 
+    messages, 
+    currentConversationId, 
+    addMessage, 
+    startNewConversation 
+  } = useConversations(user?.id);
+  const { uploadFile, uploading } = useFileUpload(user?.id);
   
   // Speech recognition
   const {
@@ -47,43 +62,71 @@ export const ChatInterface = () => {
     }
   }, [transcript]);
 
+  // Convert DB messages to display format
+  useEffect(() => {
+    const convertedMessages: DisplayMessage[] = messages.map(msg => ({
+      id: msg.id,
+      type: msg.role as 'user' | 'assistant',
+      content: msg.content,
+      timestamp: new Date(msg.created_at)
+    }));
+    
+    if (convertedMessages.length === 0) {
+      // Show welcome message if no messages
+      setDisplayMessages([{
+        id: '1',
+        type: 'assistant',
+        content: "Hello! I'm your AI Legal Assistant. I can help you understand Indian and global laws in simple language. You can ask me questions or upload legal documents for analysis. How can I help you today?",
+        timestamp: new Date()
+      }]);
+    } else {
+      setDisplayMessages(convertedMessages);
+    }
+  }, [messages]);
+
+  // Start new conversation if user is logged in and no current conversation
+  useEffect(() => {
+    if (user && !currentConversationId) {
+      startNewConversation();
+    }
+  }, [user, currentConversationId, startNewConversation]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!input.trim()) return;
 
     const userInput = input;
-    const userMessage: DisplayMessage = {
-      id: Date.now().toString(),
-      type: 'user',
-      content: userInput,
-      timestamp: new Date()
-    };
-
-    setDisplayMessages(prev => [...prev, userMessage]);
     setInput("");
     setIsLoading(true);
     resetTranscript();
 
     try {
-      // Get conversation history for AI context (last 10 messages)
-      const conversationHistory: DeepseekMessage[] = displayMessages
-        .slice(-10)
-        .map(msg => ({
-          role: msg.type === 'user' ? 'user' : 'assistant',
+      // If user is authenticated, save to database
+      if (user) {
+        // Ensure we have a conversation
+        if (!currentConversationId) {
+          const conversation = await startNewConversation();
+          if (!conversation) return;
+        }
+        
+        // Save user message to database
+        await addMessage(currentConversationId!, 'user', userInput);
+      }
+      
+      // Get conversation history for AI context
+      const conversationHistory: DeepseekMessage[] = user && messages ? 
+        messages.slice(-10).map(msg => ({
+          role: msg.role as 'user' | 'assistant',
           content: msg.content
-        }));
+        })) : [];
       
       // Get AI response
       const aiResponse = await DeepseekService.getLegalAdvice(userInput, conversationHistory);
       
-      const assistantMessage: DisplayMessage = {
-        id: (Date.now() + 1).toString(),
-        type: 'assistant',
-        content: aiResponse,
-        timestamp: new Date()
-      };
-
-      setDisplayMessages(prev => [...prev, assistantMessage]);
+      // Save AI response to database if user is logged in
+      if (user && currentConversationId) {
+        await addMessage(currentConversationId, 'assistant', aiResponse);
+      }
       
     } catch (error) {
       console.error('Error in chat:', error);
@@ -198,15 +241,72 @@ export const ChatInterface = () => {
   };
 
   const handleFileUpload = () => {
-    toast({
-      title: "File upload temporarily disabled",
-      description: "File upload functionality is currently not available.",
-      variant: "destructive",
-    });
+    fileInputRef.current?.click();
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    // Check if user is authenticated
+    if (!user) {
+      setShowAuthDialog(true);
+      return;
+    }
+
+    // Ensure we have a conversation
+    if (!currentConversationId) {
+      const conversation = await startNewConversation();
+      if (!conversation) return;
+    }
+
+    try {
+      // Upload file to Supabase
+      const uploadedFile = await uploadFile(file);
+      
+      if (uploadedFile) {
+        // Add message about uploaded file
+        await addMessage(
+          currentConversationId!, 
+          'user', 
+          `📄 Uploaded document: ${file.name} (${(file.size / 1024 / 1024).toFixed(2)} MB)`
+        );
+      }
+    } catch (error) {
+      console.error('Error uploading file:', error);
+    }
+
+    // Reset file input
+    if (fileInputRef.current) {
+      fileInputRef.current.value = '';
+    }
   };
 
   return (
     <div className="flex flex-col h-full max-w-4xl mx-auto min-h-0">
+      {/* Header with user info and sign out */}
+      {user && (
+        <div className="p-3 md:p-4 border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <div className="w-8 h-8 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-sm font-medium">
+                {user.email?.charAt(0).toUpperCase()}
+              </div>
+              <span className="text-sm text-muted-foreground">{user.email}</span>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={signOut}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <LogOut className="w-4 h-4 mr-2" />
+              Sign Out
+            </Button>
+          </div>
+        </div>
+      )}
+      
       {/* Chat Messages */}
       <div className="flex-1 overflow-y-auto p-3 md:p-4 space-y-3 md:space-y-4 min-h-0">
         {displayMessages.map((message) => (
@@ -312,11 +412,15 @@ export const ChatInterface = () => {
                 variant="outline"
                 size="icon"
                 onClick={handleFileUpload}
-                title="Upload document (currently disabled)"
+                title="Upload document"
                 className="h-8 w-8 md:h-10 md:w-10"
-                disabled={true}
+                disabled={uploading}
               >
-                <Paperclip className="h-3 w-3 md:h-4 md:w-4" />
+                {uploading ? (
+                  <div className="w-3 h-3 md:w-4 md:h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                ) : (
+                  <Paperclip className="h-3 w-3 md:h-4 md:w-4" />
+                )}
               </Button>
               <Button type="submit" size="icon" disabled={!input.trim() || isLoading} className="h-8 w-8 md:h-10 md:w-10">
                 <Send className="h-3 w-3 md:h-4 md:w-4" />
@@ -334,17 +438,32 @@ export const ChatInterface = () => {
                 </span>
               )}
             </div>
-            <span className="text-right">No sign-in required</span>
+            {user ? (
+              <span className="text-right">Logged in as {user.email}</span>
+            ) : (
+              <Button
+                variant="link"
+                size="sm"
+                onClick={() => setShowAuthDialog(true)}
+                className="text-xs h-auto p-0"
+              >
+                Sign in to save conversations
+              </Button>
+            )}
           </div>
         </form>
         
         <input
           type="file"
           ref={fileInputRef}
+          onChange={handleFileChange}
           accept=".pdf,.doc,.docx,.txt"
           className="hidden"
         />
       </div>
+      
+      {/* Auth Dialog */}
+      <AuthDialog open={showAuthDialog} onOpenChange={setShowAuthDialog} />
     </div>
   );
 };
