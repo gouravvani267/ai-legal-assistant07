@@ -95,38 +95,38 @@ export const ChatInterface = () => {
     e.preventDefault();
     if (!input.trim()) return;
 
-    // Check if user is authenticated
-    if (!user) {
-      setShowAuthDialog(true);
-      return;
-    }
-
-    // Ensure we have a conversation
-    if (!currentConversationId) {
-      const conversation = await startNewConversation();
-      if (!conversation) return;
-    }
-
     const userInput = input;
     setInput("");
     setIsLoading(true);
     resetTranscript();
 
     try {
-      // Save user message to database
-      await addMessage(currentConversationId!, 'user', userInput);
+      // If user is authenticated, save to database
+      if (user) {
+        // Ensure we have a conversation
+        if (!currentConversationId) {
+          const conversation = await startNewConversation();
+          if (!conversation) return;
+        }
+        
+        // Save user message to database
+        await addMessage(currentConversationId!, 'user', userInput);
+      }
       
       // Get conversation history for AI context
-      const conversationHistory: DeepseekMessage[] = messages.slice(-10).map(msg => ({
-        role: msg.role as 'user' | 'assistant',
-        content: msg.content
-      }));
+      const conversationHistory: DeepseekMessage[] = user && messages ? 
+        messages.slice(-10).map(msg => ({
+          role: msg.role as 'user' | 'assistant',
+          content: msg.content
+        })) : [];
       
       // Get AI response
       const aiResponse = await DeepseekService.getLegalAdvice(userInput, conversationHistory);
       
-      // Save AI response to database
-      await addMessage(currentConversationId!, 'assistant', aiResponse);
+      // Save AI response to database if user is logged in
+      if (user && currentConversationId) {
+        await addMessage(currentConversationId, 'assistant', aiResponse);
+      }
       
     } catch (error) {
       console.error('Error in chat:', error);

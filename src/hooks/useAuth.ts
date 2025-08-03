@@ -202,7 +202,17 @@ export const useAuth = () => {
   };
 
   const signInWithGoogle = async () => {
+    // Clean up any existing auth state before signing in
+    cleanupAuthState();
+    
     try {
+      // Attempt global sign out first to clear any existing sessions
+      try {
+        await supabase.auth.signOut({ scope: 'global' });
+      } catch (err) {
+        // Continue even if this fails
+      }
+      
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
@@ -223,6 +233,7 @@ export const useAuth = () => {
         return { error };
       }
       
+      // Note: For OAuth, the user will be redirected and the session will be handled by the callback
       return { error: null, data };
     } catch (error: any) {
       toast({
