@@ -56,7 +56,7 @@ export const AuthDialog = ({ open, onOpenChange }: AuthDialogProps) => {
           <DialogTitle>Sign in to LegalAI</DialogTitle>
         </DialogHeader>
         
-        {/* Google Sign In Button */}
+        {/* Temporarily disabled until Google OAuth is configured
         <Button 
           onClick={handleGoogleSignIn} 
           variant="outline" 
@@ -80,6 +80,7 @@ export const AuthDialog = ({ open, onOpenChange }: AuthDialogProps) => {
             <span className="bg-background px-2 text-muted-foreground">Or continue with email</span>
           </div>
         </div>
+        */}
         
         <Tabs defaultValue="signin" className="w-full mt-4">
           <TabsList className="grid w-full grid-cols-2">
