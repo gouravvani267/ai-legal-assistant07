@@ -101,6 +101,15 @@ export const ChatInterface = () => {
     resetTranscript();
 
     try {
+      // Add user message to display (for both auth and guest users)
+      const userMessage: DisplayMessage = {
+        id: Date.now().toString(),
+        type: 'user',
+        content: userInput,
+        timestamp: new Date()
+      };
+      setDisplayMessages(prev => [...prev, userMessage]);
+
       // If user is authenticated, save to database
       if (user) {
         // Ensure we have a conversation
@@ -118,10 +127,22 @@ export const ChatInterface = () => {
         messages.slice(-10).map(msg => ({
           role: msg.role as 'user' | 'assistant',
           content: msg.content
-        })) : [];
+        })) : displayMessages.slice(-10).map(msg => ({
+          role: msg.type as 'user' | 'assistant',
+          content: msg.content
+        }));
       
       // Get AI response
       const aiResponse = await DeepseekService.getLegalAdvice(userInput, conversationHistory);
+      
+      // Add AI response to display
+      const aiMessage: DisplayMessage = {
+        id: (Date.now() + 1).toString(),
+        type: 'assistant',
+        content: aiResponse,
+        timestamp: new Date()
+      };
+      setDisplayMessages(prev => [...prev, aiMessage]);
       
       // Save AI response to database if user is logged in
       if (user && currentConversationId) {
