@@ -1,5 +1,4 @@
-const GROQ_API_KEY = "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";
-const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
+import { supabase } from "@/integrations/supabase/client";
 
 export interface DeepseekMessage {
   role: 'system' | 'user' | 'assistant';
@@ -8,67 +7,28 @@ export interface DeepseekMessage {
 
 export class DeepseekService {
   static async getLegalAdvice(userMessage: string, conversationHistory: DeepseekMessage[] = []): Promise<string> {
-    const systemPrompt = `You are a friendly, approachable AI legal assistant specialized ONLY in legal matters. You help people understand laws from ANY country in simple, conversational language.
-
-CRITICAL: You ONLY answer legal questions. If someone asks about anything non-legal (cooking, sports, technology, personal advice, etc.), politely decline and redirect them to ask legal questions.
-
-Legal topics you can help with:
-- Constitutional law, criminal law, civil law, family law, business law
-- Legal procedures, rights, obligations, contracts
-- Court processes, legal documentation, compliance
-- Laws from ANY country (US, UK, India, Canada, Australia, EU, etc.)
-- International law and treaties
-
-Key guidelines:
-- Speak like a knowledgeable friend, not a formal legal document
-- Use "you" and "your" to make it personal
-- Break down complex legal concepts into everyday language
-- Give practical examples people can relate to
-- Be warm and encouraging, but still professional
-- Avoid legal jargon unless absolutely necessary (and explain it if you must use it)
-- Use short, clear sentences
-- Show empathy for the user's situation
-- Answer like you're having a conversation, not writing a formal report
-- If asked about non-legal topics, respond briefly: "I only help with legal questions. Please ask about laws or legal matters."
-
-Always remember: You're here to help people understand the law from any country, not intimidate them with formal language. Be human, be helpful, be clear.`;
-
-    const messages: DeepseekMessage[] = [
-      { role: 'system', content: systemPrompt },
-      ...conversationHistory.slice(-10), // Keep last 10 messages for context
-      { role: 'user', content: userMessage }
-    ];
-
     try {
-      const response = await fetch(GROQ_API_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${GROQ_API_KEY}`,
-        },
-        body: JSON.stringify({
-          model: 'llama-3.1-8b-instant',
-          messages: messages,
-          max_tokens: 1500,
-          temperature: 0.7,
-          stream: false
-        }),
+      // Call the secure Supabase edge function
+      const { data, error } = await supabase.functions.invoke('legal-chat', {
+        body: {
+          userMessage,
+          conversationHistory: conversationHistory.slice(-10) // Keep last 10 messages for context
+        }
       });
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(`API Error: ${response.status} - ${errorData.error?.message || 'Unknown error'}`);
+      if (error) {
+        console.error('Error calling legal-chat function:', error);
+        throw new Error(error.message || 'Failed to get AI response');
       }
 
-      const data = await response.json();
-      
-      if (!data.choices || !data.choices[0] || !data.choices[0].message) {
-        throw new Error('Invalid response format from Deepseek API');
+      if (!data || !data.response) {
+        throw new Error('Invalid response from AI service');
       }
 
-      return data.choices[0].message.content;
+      return data.response;
+
     } catch (error) {
-      console.error('Error calling Deepseek API:', error);
+      console.error('Error calling AI legal service:', error);
       
       // Fallback response
       return `I apologize, but I'm currently experiencing technical difficulties connecting to my AI legal database. 
