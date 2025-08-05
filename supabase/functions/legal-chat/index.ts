@@ -28,6 +28,8 @@ serve(async (req) => {
     }
 
     const deepseekApiKey = Deno.env.get('DEEPSEEK_API_KEY');
+    console.log('DEEPSEEK_API_KEY exists:', !!deepseekApiKey);
+    
     if (!deepseekApiKey) {
       console.error('DEEPSEEK_API_KEY not found in environment variables');
       return new Response(JSON.stringify({ 
