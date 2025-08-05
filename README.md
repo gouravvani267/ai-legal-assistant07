@@ -1,3 +1,6 @@
+link to my ai legal assistant
+https://ai-legal-assistant07.lovable.app/
+
 # ⚖️ AI Legal Assistant  
 
 An AI-powered legal assistant that helps users understand laws and regulations in simple, clear language.  
