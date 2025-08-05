@@ -8,6 +8,7 @@ export interface DeepseekMessage {
 export class DeepseekService {
   static async getLegalAdvice(userMessage: string, conversationHistory: DeepseekMessage[] = []): Promise<string> {
     try {
+      console.log('Calling legal-chat function with message:', userMessage);
       // Call the secure Supabase edge function
       const { data, error } = await supabase.functions.invoke('legal-chat', {
         body: {
@@ -15,6 +16,8 @@ export class DeepseekService {
           conversationHistory: conversationHistory.slice(-10) // Keep last 10 messages for context
         }
       });
+
+      console.log('Function response:', { data, error });
 
       if (error) {
         console.error('Error calling legal-chat function:', error);
