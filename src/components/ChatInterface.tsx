@@ -1,8 +1,8 @@
-import { useState, useRef, useEffect } from "react";
+import React, { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { Upload, Send, Paperclip, MessageCircle, Bot, Mic, MicOff, Volume2, LogOut } from "lucide-react";
+import { Upload, Send, Paperclip, MessageCircle, Bot, Mic, MicOff, Volume2, LogOut, Copy, Check } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { DeepseekService, type DeepseekMessage } from "@/services/deepseekService";
 import { useSpeechRecognition } from "@/hooks/useSpeechRecognition";
@@ -30,10 +30,11 @@ export const ChatInterface = () => {
   const [input, setInput] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [speakingMessageId, setSpeakingMessageId] = useState<string | null>(null);
-  const [showAuthDialog, setShowAuthDialog] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-  const speechSynthesisRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
   const { toast } = useToast();
+  const speechSynthesisRef = useRef<SpeechSynthesisUtterance | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [showAuthDialog, setShowAuthDialog] = useState(false);
   
   // Auth and data hooks
   const { user, signOut } = useAuth();
@@ -194,6 +195,28 @@ export const ChatInterface = () => {
     }
   };
 
+  const handleCopyMessage = async (messageContent: string, messageId: string) => {
+    try {
+      await navigator.clipboard.writeText(messageContent);
+      setCopiedMessageId(messageId);
+      toast({
+        title: "Copied to clipboard",
+        description: "Message copied successfully",
+      });
+      
+      // Reset the copied state after 2 seconds
+      setTimeout(() => {
+        setCopiedMessageId(null);
+      }, 2000);
+    } catch (error) {
+      toast({
+        title: "Failed to copy",
+        description: "Unable to copy message to clipboard",
+        variant: "destructive",
+      });
+    }
+  };
+
   const handleTextToSpeech = (messageId: string, text: string) => {
     // Stop any current speech
     if (speechSynthesisRef.current) {
@@ -351,15 +374,30 @@ export const ChatInterface = () => {
                 <div className="flex justify-between items-start">
                   <p className="text-sm md:text-base whitespace-pre-wrap flex-1">{message.content}</p>
                   {message.type === 'assistant' && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => handleTextToSpeech(message.id, message.content)}
-                      className={`ml-2 h-5 w-5 md:h-6 md:w-6 p-0 ${speakingMessageId === message.id ? 'text-primary' : 'opacity-60 hover:opacity-100'}`}
-                      title={speakingMessageId === message.id ? "Stop speaking" : "Read aloud"}
-                    >
-                      <Volume2 className="h-3 w-3" />
-                    </Button>
+                    <div className="flex items-center space-x-1 ml-2">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleCopyMessage(message.content, message.id)}
+                        className={`h-5 w-5 md:h-6 md:w-6 p-0 ${copiedMessageId === message.id ? 'text-green-500' : 'opacity-60 hover:opacity-100'}`}
+                        title={copiedMessageId === message.id ? "Copied!" : "Copy message"}
+                      >
+                        {copiedMessageId === message.id ? (
+                          <Check className="h-3 w-3" />
+                        ) : (
+                          <Copy className="h-3 w-3" />
+                        )}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => handleTextToSpeech(message.id, message.content)}
+                        className={`h-5 w-5 md:h-6 md:w-6 p-0 ${speakingMessageId === message.id ? 'text-primary' : 'opacity-60 hover:opacity-100'}`}
+                        title={speakingMessageId === message.id ? "Stop speaking" : "Read aloud"}
+                      >
+                        <Volume2 className="h-3 w-3" />
+                      </Button>
+                    </div>
                   )}
                 </div>
                 <span className="text-xs opacity-70 mt-1 md:mt-2 block">
