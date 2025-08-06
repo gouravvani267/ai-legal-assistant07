@@ -12,15 +12,22 @@ interface DeepseekMessage {
 }
 
 serve(async (req) => {
+  console.log('Legal chat function called');
+  
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
+    console.log('CORS preflight request');
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
+    console.log('Processing request...');
     const { userMessage, conversationHistory = [] } = await req.json();
+    console.log('User message:', userMessage);
+    console.log('Conversation history length:', conversationHistory.length);
     
     if (!userMessage) {
+      console.log('No user message provided');
       return new Response(JSON.stringify({ error: 'Message is required' }), {
         status: 400,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -28,6 +35,9 @@ serve(async (req) => {
     }
 
     const deepseekApiKey = Deno.env.get('DEEPSEEK_API_KEY');
+    console.log('API key exists:', !!deepseekApiKey);
+    console.log('API key length:', deepseekApiKey?.length || 0);
+    
     if (!deepseekApiKey) {
       console.error('DEEPSEEK_API_KEY not found in environment variables');
       return new Response(JSON.stringify({ 
@@ -64,9 +74,8 @@ Keep responses professional, helpful, and informative while emphasizing the impo
       { role: 'user', content: userMessage }
     ];
 
-    console.log('Making request to Deepseek API with', messages.length, 'messages');
-    console.log('API Key exists:', !!deepseekApiKey);
-    console.log('API Key length:', deepseekApiKey?.length);
+    console.log('Making request to Deepseek API...');
+    console.log('Messages count:', messages.length);
 
     const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
       method: 'POST',
@@ -83,6 +92,9 @@ Keep responses professional, helpful, and informative while emphasizing the impo
       }),
     });
 
+    console.log('Deepseek API response status:', response.status);
+    console.log('Deepseek API response ok:', response.ok);
+
     if (!response.ok) {
       const errorText = await response.text();
       console.error('Deepseek API error:', response.status, errorText);
@@ -96,6 +108,7 @@ Keep responses professional, helpful, and informative while emphasizing the impo
     }
 
     const data = await response.json();
+    console.log('Deepseek API response data structure:', Object.keys(data));
     
     if (!data.choices || !data.choices[0] || !data.choices[0].message) {
       console.error('Unexpected API response structure:', data);
@@ -108,7 +121,7 @@ Keep responses professional, helpful, and informative while emphasizing the impo
     }
 
     const aiResponse = data.choices[0].message.content;
-    console.log('Successfully generated response');
+    console.log('Successfully generated response, length:', aiResponse?.length || 0);
 
     return new Response(JSON.stringify({ response: aiResponse }), {
       headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -116,6 +129,8 @@ Keep responses professional, helpful, and informative while emphasizing the impo
 
   } catch (error) {
     console.error('Error in legal-chat function:', error);
+    console.error('Error message:', error.message);
+    console.error('Error stack:', error.stack);
     return new Response(JSON.stringify({ 
       error: 'I apologize, but I\'m currently experiencing technical difficulties. Please try again in a moment or consider consulting with a qualified lawyer for immediate legal assistance.' 
     }), {
