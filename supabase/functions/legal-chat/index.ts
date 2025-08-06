@@ -12,7 +12,7 @@ interface DeepseekMessage {
 }
 
 serve(async (req) => {
-  console.log('Legal chat function called');
+  console.log('=== Legal chat function called ===');
   
   // Handle CORS preflight requests
   if (req.method === 'OPTIONS') {
@@ -21,10 +21,23 @@ serve(async (req) => {
   }
 
   try {
-    console.log('Processing request...');
-    const { userMessage, conversationHistory = [] } = await req.json();
-    console.log('User message:', userMessage);
-    console.log('Conversation history length:', conversationHistory.length);
+    console.log('Processing POST request...');
+    
+    // First, let's test if we can even parse the request
+    let requestData;
+    try {
+      requestData = await req.json();
+      console.log('Successfully parsed request JSON');
+    } catch (e) {
+      console.error('Failed to parse request JSON:', e);
+      return new Response(JSON.stringify({ error: 'Invalid JSON' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+    }
+
+    const { userMessage, conversationHistory = [] } = requestData;
+    console.log('User message received:', userMessage);
     
     if (!userMessage) {
       console.log('No user message provided');
@@ -34,9 +47,12 @@ serve(async (req) => {
       });
     }
 
+    // Check API key
     const deepseekApiKey = Deno.env.get('DEEPSEEK_API_KEY');
+    console.log('=== API Key Check ===');
     console.log('API key exists:', !!deepseekApiKey);
     console.log('API key length:', deepseekApiKey?.length || 0);
+    console.log('API key starts with:', deepseekApiKey?.substring(0, 10) || 'NONE');
     
     if (!deepseekApiKey) {
       console.error('DEEPSEEK_API_KEY not found in environment variables');
