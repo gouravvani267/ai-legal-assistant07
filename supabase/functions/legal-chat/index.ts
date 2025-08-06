@@ -93,7 +93,7 @@ Keep responses professional, helpful, and informative while emphasizing the impo
     console.log('Making request to Deepseek API...');
     console.log('Messages count:', messages.length);
 
-    const response = await fetch('https://api.deepseek.com/v1/chat/completions', {
+    const response = await fetch('https://api.deepseek.com/chat/completions', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${deepseekApiKey}`,
