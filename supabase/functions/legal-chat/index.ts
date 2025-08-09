@@ -48,7 +48,8 @@ serve(async (req) => {
     }
 
     // Check API key
-    const deepseekApiKey = Deno.env.get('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');
+    const deepseekApiKey = Deno.env.get('DEEPSEEK_API_KEY');
+
     console.log('=== API Key Check ===');
     console.log('API key exists:', !!deepseekApiKey);
     console.log('API key length:', deepseekApiKey?.length || 0);
