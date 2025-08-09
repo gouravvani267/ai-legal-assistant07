@@ -94,20 +94,28 @@ Keep responses professional, helpful, and informative while emphasizing the impo
     console.log('Making request to Deepseek API...');
     console.log('Messages count:', messages.length);
 
-    const response = await fetch('https://api.deepseek.com/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${deepseekApiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: 'deepseek-chat',
-        messages: messages,
-        temperature: 0.7,
-        max_tokens: 2000,
-        stream: false
-      }),
-    });
+    const deepseekApiKey = process.env.DEEPSEEK_API_KEY; // Node.js example
+
+const response = await fetch('https://api.deepseek.com/chat/completions', {
+  method: 'POST',
+  headers: {
+    'Authorization': `Bearer ${deepseekApiKey}`,
+    'Content-Type': 'application/json',
+  },
+  body: JSON.stringify({
+    model: 'deepseek-chat',
+    messages: [
+      { role: "system", content: "You are a helpful assistant." },
+      { role: "user", content: "Hello!" }
+    ],
+    temperature: 0.7,
+    max_tokens: 2000,
+    stream: false
+  }),
+});
+
+const data = await response.json();
+console.log(data);
 
     console.log('Deepseek API response status:', response.status);
     console.log('Deepseek API response ok:', response.ok);
