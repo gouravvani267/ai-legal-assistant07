@@ -34,22 +34,7 @@ export class DeepseekService {
       console.error('Error calling AI legal service:', error);
       
       // Fallback response
-      return `I apologize, but I'm currently experiencing technical difficulties connecting to my AI legal database. 
-
-However, I can provide some general guidance: Your question appears to involve legal matters that may require specific analysis of applicable laws and regulations.
-
-**General Recommendations:**
-1. **Document everything** related to your legal concern
-2. **Consult a qualified lawyer** for personalized legal advice
-3. **Research relevant laws** on official government legal portals
-4. **Consider legal aid** if you need affordable legal assistance
-
-**For Indian Legal Matters:**
-- Visit the official Government of India legal portal
-- Contact your local legal aid clinic
-- Consult the Bar Council of India for lawyer referrals
-
-Please try your question again in a moment, or consider rephrasing it for better assistance.`;
+      return `api is not working properly.if ur a dev of this,please check index.ts file and tr again`;
     }
   }
 }
