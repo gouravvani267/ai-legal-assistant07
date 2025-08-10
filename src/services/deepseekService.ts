@@ -34,7 +34,7 @@ export class DeepseekService {
       console.error('Error calling AI legal service:', error);
       
       // Fallback response
-      return `api is not working properly.if ur a dev of this,please check index.ts file and tr again`;
+      return `just buy the credits bro`;
     }
   }
 }
