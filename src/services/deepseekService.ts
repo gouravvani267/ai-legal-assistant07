@@ -34,7 +34,7 @@ export class DeepseekService {
       console.error('Error calling AI legal service:', error);
       
       // Fallback response
-      return `just buy the credits bro`;
+      return `the deepseek api key is not working......`;
     }
   }
 }
