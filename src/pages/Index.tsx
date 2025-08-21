@@ -2,7 +2,6 @@ import { useState } from "react";
 import { LegalHeader } from "@/components/LegalHeader";
 import { WelcomeSection } from "@/components/WelcomeSection";
 import { ChatInterface } from "@/components/ChatInterface";
-import { PricingSection } from "@/components/PricingSection";
 
 const Index = () => {
   const [showChat, setShowChat] = useState(false);
@@ -13,10 +12,7 @@ const Index = () => {
       
       <div className="flex flex-col min-h-[calc(100vh-4rem)]">
         {!showChat ? (
-          <>
-            <WelcomeSection onStartChat={() => setShowChat(true)} />
-            <PricingSection />
-          </>
+          <WelcomeSection onStartChat={() => setShowChat(true)} />
         ) : (
           <ChatInterface />
         )}

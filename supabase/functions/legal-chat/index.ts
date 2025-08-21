@@ -4,6 +4,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 };
 
 interface DeepseekMessage {
@@ -47,16 +48,16 @@ serve(async (req) => {
       });
     }
 
-    // Check API key
-    const deepseekApiKey = Deno.env.get('DEEPSEEK_API_KEY');
+    // Check API key (prefer Gemini, fallback to legacy Deepseek var if present)
+    const geminiApiKey = Deno.env.get('GEMINI_API_KEY') || Deno.env.get('DEEPSEEK_API_KEY');
 
     console.log('=== API Key Check ===');
-    console.log('API key exists:', !!deepseekApiKey);
-    console.log('API key length:', deepseekApiKey?.length || 0);
-    console.log('API key starts with:', deepseekApiKey?.substring(0, 10) || 'NONE');
-    
-    if (!deepseekApiKey) {
-      console.error('DEEPSEEK_API_KEY not found in environment variables');
+    console.log('GEMINI_API_KEY exists:', !!Deno.env.get('GEMINI_API_KEY'));
+    console.log('Effective API key length:', geminiApiKey?.length || 0);
+    console.log('Key starts with:', geminiApiKey?.substring(0, 10) || 'NONE');
+
+    if (!geminiApiKey) {
+      console.error('GEMINI_API_KEY not found in environment variables');
       return new Response(JSON.stringify({ 
         error: 'AI service configuration error. Please contact support.' 
       }), {
@@ -84,48 +85,46 @@ Important guidelines:
 
 Keep responses professional, helpful, and informative while emphasizing the importance of professional legal counsel for specific cases.`;
 
-    // Prepare messages for API call
+    // Prepare messages for Gemini API call
     const messages: DeepseekMessage[] = [
-      { role: 'system', content: systemPrompt },
       ...conversationHistory,
       { role: 'user', content: userMessage }
     ];
 
-    console.log('Making request to Deepseek API...');
-    console.log('Messages count:', messages.length);
+    const contents = messages.map((m) => ({
+      role: m.role === 'assistant' ? 'model' : 'user',
+      parts: [{ text: m.content }],
+    }));
 
-    const deepseekApiKey = process.env.DEEPSEEK_API_KEY; // Node.js example
+    console.log('Making request to Google Gemini API...');
+    console.log('Messages count:', contents.length + 1); // +1 for systemInstruction
 
-const response = await fetch('https://api.deepseek.com/chat/completions', {
-  method: 'POST',
-  headers: {
-    'Authorization': `Bearer ${deepseekApiKey}`,
-    'Content-Type': 'application/json',
-  },
-  body: JSON.stringify({
-    model: 'deepseek-chat',
-    messages: [
-      { role: "system", content: "You are a helpful assistant." },
-      { role: "user", content: "Hello!" }
-    ],
-    temperature: 0.7,
-    max_tokens: 2000,
-    stream: false
-  }),
-});
+    const geminiModel = 'gemini-1.5-flash';
+    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        systemInstruction: { role: 'user', parts: [{ text: systemPrompt }] },
+        contents,
+        generationConfig: {
+          temperature: 0.7,
+          maxOutputTokens: 2000,
+        },
+      }),
+    });
 
-const data = await response.json();
-console.log(data);
-
-    console.log('Deepseek API response status:', response.status);
-    console.log('Deepseek API response ok:', response.ok);
+    console.log('Gemini API response status:', response.status);
+    console.log('Gemini API response ok:', response.ok);
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('Deepseek API error:', response.status, errorText);
-      
+      console.error('Gemini API error:', response.status, errorText);
       return new Response(JSON.stringify({ 
-        error: 'I apologize, but I\'m currently experiencing technical difficulties. Please try again in a moment or consider consulting with a qualified lawyer for immediate legal assistance.' 
+        error: 'Gemini API error',
+        status: response.status,
+        details: typeof errorText === 'string' ? errorText.slice(0, 500) : 'Unknown error'
       }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -133,19 +132,7 @@ console.log(data);
     }
 
     const data = await response.json();
-    console.log('Deepseek API response data structure:', Object.keys(data));
-    
-    if (!data.choices || !data.choices[0] || !data.choices[0].message) {
-      console.error('Unexpected API response structure:', data);
-      return new Response(JSON.stringify({ 
-        error: 'I apologize, but I\'m having trouble processing your request right now. Please try again or consult with a legal professional.' 
-      }), {
-        status: 500,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-    }
-
-    const aiResponse = data.choices[0].message.content;
+    const aiResponse = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
     console.log('Successfully generated response, length:', aiResponse?.length || 0);
 
     return new Response(JSON.stringify({ response: aiResponse }), {
