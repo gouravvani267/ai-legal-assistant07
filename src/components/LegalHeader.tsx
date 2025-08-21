@@ -1,12 +1,16 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { Scale, Menu } from "lucide-react";
+import { Scale, Menu, User } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 
 interface LegalHeaderProps {
   onShowPricing: () => void;
+  onShowAuth: () => void;
 }
 
-export const LegalHeader = ({ onShowPricing }: LegalHeaderProps) => {
+export const LegalHeader = ({ onShowPricing, onShowAuth }: LegalHeaderProps) => {
+  const { user } = useAuth();
+
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
       <div className="container flex h-14 items-center">
@@ -35,6 +39,12 @@ export const LegalHeader = ({ onShowPricing }: LegalHeaderProps) => {
             <Button variant="ghost" onClick={onShowPricing}>
               Pricing
             </Button>
+            {!user && (
+              <Button variant="outline" onClick={onShowAuth} size="sm">
+                <User className="w-4 h-4 mr-2" />
+                Sign In
+              </Button>
+            )}
           </nav>
           <Button className="md:hidden" size="icon" variant="ghost">
             <Menu className="h-5 w-5" />

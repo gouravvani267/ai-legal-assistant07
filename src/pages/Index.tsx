@@ -2,13 +2,18 @@ import { useState } from "react";
 import { LegalHeader } from "@/components/LegalHeader";
 import { WelcomeSection } from "@/components/WelcomeSection";
 import { ChatInterface } from "@/components/ChatInterface";
+import { AuthDialog } from "@/components/AuthDialog";
 
 const Index = () => {
   const [showChat, setShowChat] = useState(false);
+  const [showAuthDialog, setShowAuthDialog] = useState(false);
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/30">
-      <LegalHeader onShowPricing={() => setShowChat(false)} />
+      <LegalHeader 
+        onShowPricing={() => setShowChat(false)} 
+        onShowAuth={() => setShowAuthDialog(true)}
+      />
       
       <div className="flex flex-col min-h-[calc(100vh-4rem)]">
         {!showChat ? (
@@ -31,6 +36,9 @@ const Index = () => {
           </button>
         </div>
       )}
+
+      {/* Auth Dialog */}
+      <AuthDialog open={showAuthDialog} onOpenChange={setShowAuthDialog} />
     </div>
   );
 };
