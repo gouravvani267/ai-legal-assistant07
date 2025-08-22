@@ -5,6 +5,7 @@ import { useToast } from '@/hooks/use-toast';
 export const useFileUpload = (userId?: string) => {
   const [uploading, setUploading] = useState(false);
   const { toast } = useToast();
+  const bucketName = (import.meta as any)?.env?.VITE_SUPABASE_BUCKET || 'documents';
 
   const uploadFile = async (file: File) => {
     if (!userId) {
@@ -27,14 +28,14 @@ export const useFileUpload = (userId?: string) => {
 
       // Upload file to Supabase storage
       const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('documents')
+        .from(bucketName)
         .upload(fileName, file, { contentType: file.type || undefined });
 
       if (uploadError) throw uploadError;
 
       // Prefer a signed URL so uploads work even if the bucket is not public
       const { data: signedData, error: signedError } = await supabase.storage
-        .from('documents')
+        .from(bucketName)
         .createSignedUrl(fileName, 60 * 60 * 24 * 7); // 7 days
 
       if (signedError) throw signedError;
@@ -55,7 +56,7 @@ export const useFileUpload = (userId?: string) => {
       console.error('Error uploading file:', error);
       toast({
         title: "Upload failed",
-        description: error?.message || "Failed to upload file. Please try again.",
+        description: (error?.message || "Failed to upload file. Please try again.") + ` (bucket: ${bucketName})`,
         variant: "destructive",
       });
       return null;
