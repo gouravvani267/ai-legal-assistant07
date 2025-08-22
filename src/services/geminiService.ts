@@ -1,4 +1,4 @@
-import { supabase } from "@/integrations/supabase/client";
+import { supabase, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "@/integrations/supabase/client";
 
 export interface GeminiMessage {
   role: 'system' | 'user' | 'assistant';
@@ -8,34 +8,41 @@ export interface GeminiMessage {
 export class GeminiService {
   static async getLegalAdvice(userMessage: string, conversationHistory: GeminiMessage[] = []): Promise<string> {
     try {
-      console.log('Calling local legal-chat function with message:', userMessage);
-      
-      // Call the local Deno function directly
-      const response = await fetch('http://127.0.0.1:8000/legal-chat', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
+      console.log('Invoking Supabase edge function legal-chat with message:', userMessage);
+
+      const { data, error } = await supabase.functions.invoke('legal-chat', {
+        body: {
           userMessage,
-          conversationHistory: conversationHistory.slice(-10) // Keep last 10 messages for context
-        })
+          conversationHistory: conversationHistory.slice(-10)
+        }
       });
 
-      console.log('Function response status:', response.status);
+      if (error) {
+        console.error('Edge function error (invoke):', error);
 
-      if (!response.ok) {
-        throw new Error(`HTTP error! status: ${response.status}`);
+        // Fallback: direct fetch to show real status codes
+        const url = `${SUPABASE_URL.replace(/\/$/, '')}/functions/v1/legal-chat`;
+        const fallbackResponse = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'apikey': SUPABASE_PUBLISHABLE_KEY,
+          },
+          body: JSON.stringify({
+            userMessage,
+            conversationHistory: conversationHistory.slice(-10)
+          }),
+        });
+
+        const text = await fallbackResponse.text();
+        throw new Error(`Edge Function returned a non-2xx status code (status: ${fallbackResponse.status}). Body: ${text.slice(0, 500)}`);
       }
 
-      const data = await response.json();
-      console.log('Function response data:', data);
-
-      if (!data || !data.response) {
+      if (!data || !(data as any).response) {
         throw new Error('Invalid response from AI service');
       }
 
-      return data.response;
+      return (data as any).response as string;
 
     } catch (error: any) {
       console.error('Error calling AI legal service:', error);
