@@ -2,7 +2,8 @@ import React, { useState, useRef, useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Card } from "@/components/ui/card";
-import { Send, Bot, User, Paperclip, LogOut, Upload } from "lucide-react";
+import { Send, Bot, User, Paperclip, LogOut, Upload, Copy } from "lucide-react";
+import { MarkdownMessage } from "@/components/MarkdownMessage";
 import { GeminiService, type GeminiMessage } from "@/services/geminiService";
 import { useAuth } from "@/hooks/useAuth";
 import { useFileUpload } from "@/hooks/useFileUpload";
@@ -193,7 +194,11 @@ export const ChatInterface = () => {
                   ? 'bg-blue-500 text-white' 
                   : 'bg-white'
               }`}>
-                <p className="whitespace-pre-wrap">{message.content}</p>
+                {message.type === 'assistant' ? (
+                  <MarkdownMessage content={message.content} />
+                ) : (
+                  <p className="whitespace-pre-wrap">{message.content}</p>
+                )}
                 {message.file && (
                   <div className="mt-2 p-2 bg-white/10 rounded">
                     <div className="flex items-center space-x-2">
