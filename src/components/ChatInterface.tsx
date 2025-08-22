@@ -195,7 +195,20 @@ export const ChatInterface = () => {
                   : 'bg-white'
               }`}>
                 {message.type === 'assistant' ? (
-                  <MarkdownMessage content={message.content} />
+                  <div className="relative group">
+                    <MarkdownMessage content={message.content} />
+                    <button
+                      type="button"
+                      aria-label="Copy response"
+                      className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-2 -right-2 bg-muted hover:bg-muted/80 border rounded p-1"
+                      onClick={() => {
+                        navigator.clipboard.writeText(message.content);
+                        toast({ title: "Copied", description: "Response copied to clipboard" });
+                      }}
+                    >
+                      <Copy className="w-4 h-4" />
+                    </button>
+                  </div>
                 ) : (
                   <p className="whitespace-pre-wrap">{message.content}</p>
                 )}

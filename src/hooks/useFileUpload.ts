@@ -18,6 +18,9 @@ export const useFileUpload = (userId?: string) => {
 
     setUploading(true);
     try {
+      if (file.size > 20 * 1024 * 1024) {
+        throw new Error('File too large. Max size is 20MB.');
+      }
       // Generate unique filename
       const fileExt = file.name.split('.').pop();
       const fileName = `${userId}/${Date.now()}.${fileExt}`;
@@ -25,14 +28,16 @@ export const useFileUpload = (userId?: string) => {
       // Upload file to Supabase storage
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from('documents')
-        .upload(fileName, file);
+        .upload(fileName, file, { contentType: file.type || undefined });
 
       if (uploadError) throw uploadError;
 
-      // Get public URL
-      const { data: urlData } = supabase.storage
+      // Prefer a signed URL so uploads work even if the bucket is not public
+      const { data: signedData, error: signedError } = await supabase.storage
         .from('documents')
-        .getPublicUrl(fileName);
+        .createSignedUrl(fileName, 60 * 60 * 24 * 7); // 7 days
+
+      if (signedError) throw signedError;
 
       toast({
         title: "File uploaded successfully",
@@ -41,16 +46,16 @@ export const useFileUpload = (userId?: string) => {
 
       return {
         path: uploadData.path,
-        url: urlData.publicUrl,
+        url: signedData.signedUrl,
         name: file.name,
         size: file.size,
         type: file.type
       };
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error uploading file:', error);
       toast({
         title: "Upload failed",
-        description: "Failed to upload file. Please try again.",
+        description: error?.message || "Failed to upload file. Please try again.",
         variant: "destructive",
       });
       return null;
