@@ -22,23 +22,38 @@ export const useFileUpload = (userId?: string) => {
       if (file.size > 20 * 1024 * 1024) {
         throw new Error('File too large. Max size is 20MB.');
       }
-      // Generate unique filename
+
+      // 0) Preflight: verify bucket exists and you have access (select)
+      const { error: listError } = await supabase.storage
+        .from(bucketName)
+        .list('', { limit: 1 });
+      if (listError) {
+        throw new Error(
+          `Cannot access bucket "${bucketName}". Check bucket name and storage policies. Details: ${listError.message}`
+        );
+      }
+
+      // 1) Generate unique filename
       const fileExt = file.name.split('.').pop();
       const fileName = `${userId}/${Date.now()}.${fileExt}`;
 
-      // Upload file to Supabase storage
+      // 2) Upload
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from(bucketName)
         .upload(fileName, file, { contentType: file.type || undefined });
 
-      if (uploadError) throw uploadError;
+      if (uploadError) {
+        throw new Error(`Upload failed: ${uploadError.message}`);
+      }
 
-      // Prefer a signed URL so uploads work even if the bucket is not public
+      // 3) Signed URL (works even if bucket not public)
       const { data: signedData, error: signedError } = await supabase.storage
         .from(bucketName)
         .createSignedUrl(fileName, 60 * 60 * 24 * 7); // 7 days
 
-      if (signedError) throw signedError;
+      if (signedError) {
+        throw new Error(`Signed URL failed: ${signedError.message}`);
+      }
 
       toast({
         title: "File uploaded successfully",
@@ -46,8 +61,8 @@ export const useFileUpload = (userId?: string) => {
       });
 
       return {
-        path: uploadData.path,
-        url: signedData.signedUrl,
+        path: uploadData!.path,
+        url: signedData!.signedUrl,
         name: file.name,
         size: file.size,
         type: file.type
