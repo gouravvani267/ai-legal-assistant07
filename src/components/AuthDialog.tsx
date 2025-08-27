@@ -16,7 +16,7 @@ export const AuthDialog = ({ open, onOpenChange }: AuthDialogProps) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
-  const { signIn, signUp } = useAuth();
+  const { signIn, signUp, signInWithGoogle } = useAuth();
   const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -57,6 +57,18 @@ export const AuthDialog = ({ open, onOpenChange }: AuthDialogProps) => {
     }
   };
 
+  const handleGoogle = async () => {
+    setLoading(true);
+    try {
+      const { error } = await signInWithGoogle();
+      if (error) {
+        toast({ title: "Google sign-in failed", description: error.message, variant: "destructive" });
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-[425px]">
@@ -65,6 +77,12 @@ export const AuthDialog = ({ open, onOpenChange }: AuthDialogProps) => {
             {isSignUp ? "Create Account" : "Sign In"}
           </DialogTitle>
         </DialogHeader>
+        <div className="space-y-3">
+          <Button variant="outline" className="w-full" onClick={handleGoogle} disabled={loading}>
+            Continue with Google
+          </Button>
+          <div className="text-center text-xs text-muted-foreground">or</div>
+        </div>
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label htmlFor="email">Email</Label>

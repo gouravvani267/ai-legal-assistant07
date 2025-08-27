@@ -5,7 +5,7 @@ import { useToast } from '@/hooks/use-toast';
 export const useFileUpload = (userId?: string) => {
   const [uploading, setUploading] = useState(false);
   const { toast } = useToast();
-  const bucketName = (import.meta as any)?.env?.VITE_SUPABASE_BUCKET || 'uploadfiles';
+  const bucketName = (import.meta as any)?.env?.VITE_SUPABASE_BUCKET || 'documents';
 
   const uploadFile = async (file: File) => {
     if (!userId) {
@@ -23,21 +23,11 @@ export const useFileUpload = (userId?: string) => {
         throw new Error('File too large. Max size is 20MB.');
       }
 
-      // 0) Preflight: verify bucket exists and you have access (select)
-      const { error: listError } = await supabase.storage
-        .from(bucketName)
-        .list('', { limit: 1 });
-      if (listError) {
-        throw new Error(
-          `Cannot access bucket "${bucketName}". Check bucket name and storage policies. Details: ${listError.message}`
-        );
-      }
-
-      // 1) Generate unique filename
+      // Generate unique filename
       const fileExt = file.name.split('.').pop();
       const fileName = `${userId}/${Date.now()}.${fileExt}`;
 
-      // 2) Upload
+      // Upload
       const { data: uploadData, error: uploadError } = await supabase.storage
         .from(bucketName)
         .upload(fileName, file, { contentType: file.type || undefined });
@@ -46,7 +36,7 @@ export const useFileUpload = (userId?: string) => {
         throw new Error(`Upload failed: ${uploadError.message}`);
       }
 
-      // 3) Signed URL (works even if bucket not public)
+      // Signed URL (works even if bucket not public)
       const { data: signedData, error: signedError } = await supabase.storage
         .from(bucketName)
         .createSignedUrl(fileName, 60 * 60 * 24 * 7); // 7 days

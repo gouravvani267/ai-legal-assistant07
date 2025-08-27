@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Copy, RotateCcw, Check, Paperclip } from "lucide-react";
 import { MarkdownMessage } from "@/components/MarkdownMessage";
 import { useToast } from "@/hooks/use-toast";
@@ -47,8 +46,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
   };
 
   return (
-    <div className={`group relative py-4 ${message.type === 'assistant' ? 'bg-gray-50' : ''}`}>
-      <div className="mx-auto flex max-w-4xl gap-4 px-4">
+    <div className={`py-4 ${message.type === 'assistant' ? 'bg-gray-50' : ''}`}>
+      <div className="mx-auto flex max-w-4xl gap-4 px-4 group">
         {/* Avatar */}
         <div className="flex-shrink-0">
           <div className={`w-8 h-8 rounded-full flex items-center justify-center ${
@@ -64,38 +63,7 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         <div className="flex-1 min-w-0">
           <div className="prose prose-sm max-w-none">
             {message.type === 'assistant' ? (
-              <div className="relative">
-                <MarkdownMessage content={message.content} />
-                
-                {/* Message actions */}
-                <div className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                  <div className="flex gap-1 bg-white border rounded-lg shadow-lg p-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleCopy}
-                      className="h-8 w-8 p-0"
-                    >
-                      {copied ? (
-                        <Check className="w-4 h-4 text-green-600" />
-                      ) : (
-                        <Copy className="w-4 h-4" />
-                      )}
-                    </Button>
-                    {onRegenerate && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={onRegenerate}
-                        disabled={isRegenerating}
-                        className="h-8 w-8 p-0"
-                      >
-                        <RotateCcw className={`w-4 h-4 ${isRegenerating ? 'animate-spin' : ''}`} />
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </div>
+              <MarkdownMessage content={message.content} />
             ) : (
               <div className="whitespace-pre-wrap">{message.content}</div>
             )}
@@ -116,6 +84,38 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
                   <span className="text-xs text-gray-500">
                     ({(message.file.size / 1024 / 1024).toFixed(2)} MB)
                   </span>
+                </div>
+              </div>
+            )}
+
+            {/* Action toolbar below message */}
+            {message.type === 'assistant' && (
+              <div className="mt-2 opacity-0 group-hover:opacity-100 transition-opacity">
+                <div className="inline-flex gap-2 bg-white border rounded-lg shadow-sm p-1">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={handleCopy}
+                    className="h-8 px-2"
+                  >
+                    {copied ? (
+                      <><Check className="w-4 h-4 mr-1 text-green-600" /> Copied</>
+                    ) : (
+                      <><Copy className="w-4 h-4 mr-1" /> Copy</>
+                    )}
+                  </Button>
+                  {onRegenerate && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={onRegenerate}
+                      disabled={isRegenerating}
+                      className="h-8 px-2"
+                    >
+                      <RotateCcw className={`w-4 h-4 mr-1 ${isRegenerating ? 'animate-spin' : ''}`} />
+                      Regenerate
+                    </Button>
+                  )}
                 </div>
               </div>
             )}
