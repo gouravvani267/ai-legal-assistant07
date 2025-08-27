@@ -5,7 +5,7 @@ import { useToast } from '@/hooks/use-toast';
 export const useFileUpload = (userId?: string) => {
   const [uploading, setUploading] = useState(false);
   const { toast } = useToast();
-  const bucketName = (import.meta as any)?.env?.VITE_SUPABASE_BUCKET || 'documents';
+  const bucketName = (import.meta as any)?.env?.VITE_SUPABASE_BUCKET || 'uploadfiles';
 
   const uploadFile = async (file: File) => {
     if (!userId) {
