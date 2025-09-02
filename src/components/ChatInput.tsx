@@ -9,8 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 interface ChatInputProps {
   value: string;
   onChange: (value: string) => void;
-  onSubmit: () => void;
-  onFileUpload: (file: any) => void;
+  onSubmit: (attachedFile?: File) => void;
   isLoading: boolean;
   isRegenerating?: boolean;
   onRegenerate?: () => void;
@@ -22,7 +21,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   value,
   onChange,
   onSubmit,
-  onFileUpload,
   isLoading,
   isRegenerating = false,
   onRegenerate,
@@ -32,23 +30,24 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isComposing, setIsComposing] = useState(false);
+  const [attachedFile, setAttachedFile] = useState<File | null>(null);
   
   const { user } = useAuth();
-  const { uploadFile, uploading } = useFileUpload(user?.id);
   const { toast } = useToast();
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'Enter' && !e.shiftKey && !isComposing) {
       e.preventDefault();
-      if (!isLoading && value.trim()) {
-        onSubmit();
+      if (!isLoading && (value.trim() || attachedFile)) {
+        handleSubmit();
       }
     }
   };
 
   const handleSubmit = () => {
-    if (!isLoading && value.trim()) {
-      onSubmit();
+    if (!isLoading && (value.trim() || attachedFile)) {
+      onSubmit(attachedFile || undefined);
+      setAttachedFile(null);
     }
   };
 
@@ -64,23 +63,30 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     fileInputRef.current?.click();
   };
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    try {
-      const uploadedFile = await uploadFile(file);
-      if (uploadedFile) {
-        onFileUpload(uploadedFile);
-      }
-    } catch (error) {
-      console.error('Error uploading file:', error);
+    // Check file size (20MB limit)
+    if (file.size > 20 * 1024 * 1024) {
+      toast({
+        title: "File too large",
+        description: "Maximum file size is 20MB",
+        variant: "destructive",
+      });
+      return;
     }
 
+    setAttachedFile(file);
+    
     // Reset file input
     if (fileInputRef.current) {
       fileInputRef.current.value = '';
     }
+  };
+
+  const removeAttachedFile = () => {
+    setAttachedFile(null);
   };
 
   const adjustTextareaHeight = () => {
@@ -114,6 +120,30 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           </div>
         )}
 
+        {/* Attached file preview */}
+        {attachedFile && (
+          <div className="mb-3 p-3 bg-gray-50 rounded-lg border">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Paperclip className="w-4 h-4 text-gray-500" />
+                <span className="text-sm text-gray-700">{attachedFile.name}</span>
+                <span className="text-xs text-gray-500">
+                  ({(attachedFile.size / 1024 / 1024).toFixed(1)} MB)
+                </span>
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={removeAttachedFile}
+                className="h-6 w-6 p-0 text-gray-500 hover:text-gray-700"
+              >
+                ×
+              </Button>
+            </div>
+          </div>
+        )}
+
         {/* Input form */}
         <form onSubmit={(e) => { e.preventDefault(); handleSubmit(); }} className="relative">
           <div className="flex items-end gap-2">
@@ -123,15 +153,11 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               variant="outline"
               size="icon"
               onClick={handleFileUpload}
-              disabled={uploading || disabled}
+              disabled={disabled}
               className="flex-shrink-0 h-10 w-10"
-              title="Upload document"
+              title="Attach document"
             >
-              {uploading ? (
-                <div className="w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin" />
-              ) : (
-                <Paperclip className="w-4 h-4" />
-              )}
+              <Paperclip className="w-4 h-4" />
             </Button>
 
             {/* Text input */}
@@ -153,7 +179,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
               <Button
                 type="submit"
                 size="icon"
-                disabled={!value.trim() || isLoading || disabled}
+                disabled={(!value.trim() && !attachedFile) || isLoading || disabled}
                 className="absolute right-2 bottom-2 h-8 w-8 bg-blue-500 hover:bg-blue-600 text-white"
               >
                 <Send className="w-4 h-4" />

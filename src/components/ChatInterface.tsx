@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Menu, Plus } from "lucide-react";
 import { GeminiService, type GeminiMessage } from "@/services/geminiService";
 import { useAuth } from "@/hooks/useAuth";
+import { useFileUpload } from "@/hooks/useFileUpload";
 import { useToast } from "@/hooks/use-toast";
 import { AuthDialog } from "@/components/AuthDialog";
 import { ChatSidebar } from "@/components/ChatSidebar";
@@ -111,18 +112,38 @@ export const ChatInterface = () => {
     ));
   };
 
-  const handleSubmit = async () => {
-    if (!input.trim() || isLoading || !currentChat) return;
+  const handleSubmit = async (attachedFile?: File) => {
+    if ((!input.trim() && !attachedFile) || isLoading || !currentChat) return;
 
     const userInput = input;
     setInput("");
     setIsLoading(true);
 
+    let fileData = null;
+    
+    // Handle file upload if there's an attached file
+    if (attachedFile && user) {
+      try {
+        const { uploadFile } = useFileUpload(user.id);
+        fileData = await uploadFile(attachedFile);
+      } catch (error) {
+        console.error('Error uploading file:', error);
+        setIsLoading(false);
+        return;
+      }
+    }
+
+    // Create message content
+    let messageContent = userInput;
+    if (fileData) {
+      messageContent += fileData ? `\n\n📎 Attached: ${fileData.name}` : '';
+    }
+
     // Add user message
     const userMessage: Message = {
       id: Date.now().toString(),
       type: 'user',
-      content: userInput,
+      content: messageContent,
       timestamp: new Date()
     };
 
@@ -130,7 +151,7 @@ export const ChatInterface = () => {
     const updatedChat = {
       ...currentChat,
       messages: [...currentChat.messages, userMessage],
-      title: currentChat.messages.length === 1 ? userInput.slice(0, 50) + '...' : currentChat.title
+      title: currentChat.messages.length === 1 ? (userInput || attachedFile?.name || 'New Chat').slice(0, 50) + '...' : currentChat.title
     };
 
     setChats(prev => prev.map(chat => 
@@ -144,8 +165,14 @@ export const ChatInterface = () => {
         content: msg.content
       }));
 
+      // Prepare input for AI (include file context if available)
+      let aiInput = userInput;
+      if (fileData) {
+        aiInput += `\n\nI've uploaded a document: ${fileData.name}. Please analyze it and provide relevant legal insights.`;
+      }
+
       // Get AI response
-      const aiResponse = await GeminiService.getLegalAdvice(userInput, conversationHistory);
+      const aiResponse = await GeminiService.getLegalAdvice(aiInput, conversationHistory);
       
       // Add AI response
       const aiMessage: Message = {
@@ -244,39 +271,6 @@ export const ChatInterface = () => {
     }
   };
 
-  const handleFileUpload = (uploadedFile: any) => {
-    if (!currentChat) return;
-
-    // Add file message
-    const fileMessage: Message = {
-      id: Date.now().toString(),
-      type: 'user',
-      content: `📄 Uploaded document: ${uploadedFile.name}`,
-      timestamp: new Date(),
-      file: {
-        name: uploadedFile.name,
-        url: uploadedFile.url,
-        size: uploadedFile.size
-      }
-    };
-
-    // Add AI response about the file
-    const analysisMessage: Message = {
-      id: (Date.now() + 1).toString(),
-      type: 'assistant',
-      content: `I've received your document "${uploadedFile.name}". Please ask me any specific questions about this document, and I'll help you understand its legal implications.`,
-      timestamp: new Date()
-    };
-
-    const updatedChat = {
-      ...currentChat,
-      messages: [...currentChat.messages, fileMessage, analysisMessage]
-    };
-
-    setChats(prev => prev.map(chat => 
-      chat.id === currentChatId ? updatedChat : chat
-    ));
-  };
 
   return (
     <div className="flex h-screen bg-white">
@@ -364,7 +358,6 @@ export const ChatInterface = () => {
           value={input}
           onChange={setInput}
           onSubmit={handleSubmit}
-          onFileUpload={handleFileUpload}
           isLoading={isLoading}
           isRegenerating={isRegenerating}
           onRegenerate={handleRegenerate}
