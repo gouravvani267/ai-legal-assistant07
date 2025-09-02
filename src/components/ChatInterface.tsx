@@ -116,7 +116,6 @@ export const ChatInterface = () => {
     if ((!input.trim() && !attachedFile) || isLoading || !currentChat) return;
 
     const userInput = input;
-    setInput("");
     setIsLoading(true);
 
     let fileData = null;
@@ -126,12 +125,19 @@ export const ChatInterface = () => {
       try {
         const { uploadFile } = useFileUpload(user.id);
         fileData = await uploadFile(attachedFile);
+        if (!fileData) {
+          setIsLoading(false);
+          return;
+        }
       } catch (error) {
         console.error('Error uploading file:', error);
         setIsLoading(false);
         return;
       }
     }
+
+    // Only clear input after successful file upload (if any)
+    setInput("");
 
     // Create message content
     let messageContent = userInput;
