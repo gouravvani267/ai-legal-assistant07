@@ -1,7 +1,7 @@
 import React, { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { Send, Upload, Paperclip, RotateCcw } from "lucide-react";
+import { Send, Paperclip } from "lucide-react";
 import { useFileUpload } from "@/hooks/useFileUpload";
 import { useAuth } from "@/hooks/useAuth";
 import { useToast } from "@/hooks/use-toast";
@@ -11,8 +11,6 @@ interface ChatInputProps {
   onChange: (value: string) => void;
   onSubmit: (attachedFile?: File) => void;
   isLoading: boolean;
-  isRegenerating?: boolean;
-  onRegenerate?: () => void;
   placeholder?: string;
   disabled?: boolean;
   onClearFile?: React.MutableRefObject<(() => void) | null>;
@@ -23,8 +21,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   onChange,
   onSubmit,
   isLoading,
-  isRegenerating = false,
-  onRegenerate,
   placeholder = "Message Legal Assistant...",
   disabled = false,
   onClearFile,
@@ -113,22 +109,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   return (
     <div className="border-t bg-white">
       <div className="mx-auto max-w-4xl p-4">
-        {/* Regenerate button */}
-        {onRegenerate && (
-          <div className="flex justify-center mb-4">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onRegenerate}
-              disabled={isRegenerating}
-              className="text-gray-600 hover:text-gray-800"
-            >
-              <RotateCcw className={`w-4 h-4 mr-2 ${isRegenerating ? 'animate-spin' : ''}`} />
-              Regenerate response
-            </Button>
-          </div>
-        )}
-
         {/* Attached file preview */}
         {attachedFile && (
           <div className="mb-3 p-3 bg-gray-50 rounded-lg border">

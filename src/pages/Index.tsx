@@ -10,12 +10,14 @@ const Index = () => {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-background to-muted/30">
-      <LegalHeader 
-        onShowPricing={() => setShowChat(false)} 
-        onShowAuth={() => setShowAuthDialog(true)}
-      />
+      {!showChat && (
+        <LegalHeader 
+          onShowPricing={() => setShowChat(false)} 
+          onShowAuth={() => setShowAuthDialog(true)}
+        />
+      )}
       
-      <div className="flex flex-col min-h-[calc(100vh-4rem)]">
+      <div className={showChat ? "h-screen" : "flex flex-col min-h-[calc(100vh-4rem)]"}>
         {!showChat ? (
           <WelcomeSection onStartChat={() => setShowChat(true)} />
         ) : (

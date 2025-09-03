@@ -42,6 +42,7 @@ export const ChatInterface = () => {
   
   const { user } = useAuth();
   const { toast } = useToast();
+  const { uploadFile } = useFileUpload(user?.id);
 
   // Initialize with a default chat if none exists
   useEffect(() => {
@@ -124,7 +125,6 @@ export const ChatInterface = () => {
     // Handle file upload if there's an attached file
     if (attachedFile && user) {
       try {
-        const { uploadFile } = useFileUpload(user.id);
         fileData = await uploadFile(attachedFile);
         if (!fileData) {
           setIsLoading(false);
@@ -335,8 +335,6 @@ export const ChatInterface = () => {
             <ChatMessage
               key={message.id}
               message={message}
-              onRegenerate={message.type === 'assistant' ? handleRegenerate : undefined}
-              isRegenerating={isRegenerating}
             />
           ))}
           
@@ -369,8 +367,6 @@ export const ChatInterface = () => {
           onChange={setInput}
           onSubmit={handleSubmit}
           isLoading={isLoading}
-          isRegenerating={isRegenerating}
-          onRegenerate={handleRegenerate}
           placeholder="Message Legal Assistant..."
           disabled={!currentChat}
           onClearFile={clearFileRef}
