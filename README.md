@@ -1,10 +1,10 @@
 link to my ai legal assistant
-https://ai-legal-assistant07.lovable.app/
+https://ai-legal-assistant07.vercel.app/
 
 # ⚖️ AI Legal Assistant  
 
 An AI-powered legal assistant that helps users understand laws and regulations in simple, clear language.  
-Built with the **DeepSeek API**, this project aims to make legal knowledge more accessible to everyone.  
+Built with the **google gemini API**, this project aims to make legal knowledge more accessible to everyone.  
 
 ---
 
@@ -17,10 +17,9 @@ Built with the **DeepSeek API**, this project aims to make legal knowledge more 
 ---
 
 ## 🛠️ Tech Stack  
-- **Frontend**: [Lovable](https://lovable.dev) (no-code/low-code)  
-- **Backend**: DeepSeek API  
-- **Language**: JavaScript / HTML / CSS  
-- **Hosting**: TBD  
+- **Frontend**: JavaScript / HTML / CSS /react
+- **Backend**: supabase cloud backend
+- **Hosting**: vercel,lovable
 
 ---
 
@@ -43,6 +42,6 @@ Author: gourav vani
 
 LinkedIn: https://www.linkedin.com/in/gourav-vani-a648b0375/
 
-GitHub: @gouravvani
+
 
 
