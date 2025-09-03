@@ -6,14 +6,19 @@ export interface GeminiMessage {
 }
 
 export class GeminiService {
-  static async getLegalAdvice(userMessage: string, conversationHistory: GeminiMessage[] = []): Promise<string> {
+  static async getLegalAdvice(
+    userMessage: string, 
+    conversationHistory: GeminiMessage[] = [],
+    fileData?: { name: string; url: string; size: number }
+  ): Promise<string> {
     try {
       console.log('Invoking Supabase edge function legal-chat with message:', userMessage);
 
       const { data, error } = await supabase.functions.invoke('legal-chat', {
         body: {
           userMessage,
-          conversationHistory: conversationHistory.slice(-10)
+          conversationHistory: conversationHistory.slice(-10),
+          fileData
         }
       });
 
@@ -30,7 +35,8 @@ export class GeminiService {
           },
           body: JSON.stringify({
             userMessage,
-            conversationHistory: conversationHistory.slice(-10)
+            conversationHistory: conversationHistory.slice(-10),
+            fileData
           }),
         });
 

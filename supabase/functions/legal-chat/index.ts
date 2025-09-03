@@ -1,6 +1,7 @@
 // @ts-nocheck
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -11,6 +12,74 @@ const corsHeaders = {
 interface DeepseekMessage {
   role: 'user' | 'assistant' | 'system';
   content: string;
+}
+
+interface FileData {
+  name: string;
+  url: string;
+  size: number;
+}
+
+// Helper function to get file content from Supabase storage
+async function getFileContent(supabase: any, fileUrl: string): Promise<{ content: string, type: 'text' | 'image' }> {
+  try {
+    // Extract bucket and file path from URL
+    const urlParts = fileUrl.split('/storage/v1/object/public/');
+    if (urlParts.length < 2) {
+      throw new Error('Invalid file URL format');
+    }
+    
+    const [bucket, ...pathParts] = urlParts[1].split('/');
+    const filePath = pathParts.join('/');
+    
+    // Download file from Supabase storage
+    const { data, error } = await supabase.storage
+      .from(bucket)
+      .download(filePath);
+    
+    if (error) {
+      console.error('Error downloading file:', error);
+      throw error;
+    }
+    
+    // Get file extension
+    const extension = filePath.split('.').pop()?.toLowerCase();
+    
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extension || '')) {
+      // For images, convert to base64
+      const arrayBuffer = await data.arrayBuffer();
+      const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+      return {
+        content: base64,
+        type: 'image'
+      };
+    } else if (['txt', 'md'].includes(extension || '')) {
+      // For text files, return text content
+      const text = await data.text();
+      return {
+        content: text,
+        type: 'text'
+      };
+    } else if (extension === 'pdf') {
+      // For PDFs, we'll extract text content (simplified approach)
+      // Note: In a production app, you'd want to use a proper PDF parsing library
+      return {
+        content: `[PDF Document: ${filePath}] - Content extraction not fully implemented. Please describe what you see in this document.`,
+        type: 'text'
+      };
+    } else {
+      return {
+        content: `[File: ${filePath}] - File type not supported for content extraction.`,
+        type: 'text'
+      };
+    }
+  } catch (error) {
+    console.error('Error processing file:', error);
+    return {
+      content: `[Error processing file: ${error.message}]`,
+      type: 'text'
+    };
+  }
 }
 
 serve(async (req) => {
@@ -38,8 +107,9 @@ serve(async (req) => {
       });
     }
 
-    const { userMessage, conversationHistory = [] } = requestData;
+    const { userMessage, conversationHistory = [], fileData } = requestData;
     console.log('User message received:', userMessage);
+    console.log('File data received:', fileData ? `${fileData.name} (${fileData.size} bytes)` : 'None');
     
     if (!userMessage) {
       console.log('No user message provided');
@@ -66,6 +136,12 @@ serve(async (req) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
+
+    // Initialize Supabase client for file access
+    const supabase = createClient(
+      Deno.env.get('SUPABASE_URL') ?? '',
+      Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
+    );
 
     // System prompt for legal assistance (concise, friendly, always-helpful)
     const systemPrompt = `You are "Nyaya", a friendly AI legal assistant.
@@ -125,19 +201,81 @@ Answer → Context → Next Step.
 Bold key numbers, dates, sections.
 
 Keep it concise but powerful.
-    // Prepare messages for Gemini API call
+     // Prepare messages for Gemini API call
+    let enhancedUserMessage = userMessage;
+    
+    // If there's a file, process it and enhance the message
+    if (fileData) {
+      console.log('Processing uploaded file:', fileData.name);
+      const fileContent = await getFileContent(supabase, fileData.url);
+      
+      if (fileContent.type === 'image') {
+        // For images, we'll use Gemini's vision capabilities
+        enhancedUserMessage = `${userMessage}\n\n[User has uploaded an image: ${fileData.name}]`;
+      } else {
+        // For text content, include it in the message
+        enhancedUserMessage = `${userMessage}\n\nAttached file content (${fileData.name}):\n${fileContent.content}`;
+      }
+    }
+
     const messages: DeepseekMessage[] = [
       ...conversationHistory,
-      { role: 'user', content: userMessage }
+      { role: 'user', content: enhancedUserMessage }
     ];
 
-    const contents = messages.map((m) => ({
-      role: m.role === 'assistant' ? 'model' : 'user',
-      parts: [{ text: m.content }],
-    }));
+    // Prepare content for Gemini API
+    let requestBody: any = {
+      systemInstruction: { role: 'user', parts: [{ text: systemPrompt }] },
+      generationConfig: {
+        temperature: 0.7,
+        maxOutputTokens: 2000,
+      },
+    };
+
+    // Handle image files with vision capabilities
+    if (fileData) {
+      const fileContent = await getFileContent(supabase, fileData.url);
+      
+      if (fileContent.type === 'image') {
+        // Use Gemini's vision model for images
+        const extension = fileData.name.split('.').pop()?.toLowerCase();
+        const mimeType = extension === 'png' ? 'image/png' : 'image/jpeg';
+        
+        requestBody.contents = [
+          ...messages.slice(0, -1).map((m) => ({
+            role: m.role === 'assistant' ? 'model' : 'user',
+            parts: [{ text: m.content }],
+          })),
+          {
+            role: 'user',
+            parts: [
+              { text: userMessage },
+              {
+                inline_data: {
+                  mime_type: mimeType,
+                  data: fileContent.content
+                }
+              }
+            ],
+          }
+        ];
+      } else {
+        // For text content, include in regular text
+        requestBody.contents = messages.map((m) => ({
+          role: m.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: m.content }],
+        }));
+      }
+    } else {
+      // No file, regular text conversation
+      requestBody.contents = messages.map((m) => ({
+        role: m.role === 'assistant' ? 'model' : 'user',
+        parts: [{ text: m.content }],
+      }));
+    }
 
     console.log('Making request to Google Gemini API...');
-    console.log('Messages count:', contents.length + 1); // +1 for systemInstruction
+    console.log('Messages count:', requestBody.contents.length + 1); // +1 for systemInstruction
 
     const geminiModel = 'gemini-1.5-flash';
     const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`, {
@@ -145,14 +283,7 @@ Keep it concise but powerful.
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({
-        systemInstruction: { role: 'user', parts: [{ text: systemPrompt }] },
-        contents,
-        generationConfig: {
-          temperature: 0.7,
-          maxOutputTokens: 2000,
-        },
-      }),
+      body: JSON.stringify(requestBody),
     });
 
     console.log('Gemini API response status:', response.status);

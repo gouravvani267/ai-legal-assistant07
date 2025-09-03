@@ -177,12 +177,9 @@ export const ChatInterface = () => {
 
       // Prepare input for AI (include file context if available)
       let aiInput = userInput;
-      if (fileData) {
-        aiInput += `\n\nI've uploaded a document: ${fileData.name}. Please analyze it and provide relevant legal insights.`;
-      }
-
-      // Get AI response
-      const aiResponse = await GeminiService.getLegalAdvice(aiInput, conversationHistory);
+      
+      // Get AI response with file data
+      const aiResponse = await GeminiService.getLegalAdvice(aiInput, conversationHistory, fileData || undefined);
       
       // Add AI response
       const aiMessage: Message = {
