@@ -136,7 +136,7 @@ export const ChatInterface = () => {
       }
     }
 
-    // Only clear input after successful file upload (if any)
+    // Clear input only after successful processing
     setInput("");
 
     // Create message content
