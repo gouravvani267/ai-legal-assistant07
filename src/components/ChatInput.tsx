@@ -15,6 +15,7 @@ interface ChatInputProps {
   onRegenerate?: () => void;
   placeholder?: string;
   disabled?: boolean;
+  onClearFile?: React.MutableRefObject<(() => void) | null>;
 }
 
 export const ChatInput: React.FC<ChatInputProps> = ({
@@ -26,6 +27,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   onRegenerate,
   placeholder = "Message Legal Assistant...",
   disabled = false,
+  onClearFile,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -47,7 +49,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   const handleSubmit = () => {
     if (!isLoading && (value.trim() || attachedFile)) {
       onSubmit(attachedFile || undefined);
-      setAttachedFile(null);
+      // Don't clear file here - let parent handle clearing after successful processing
     }
   };
 
@@ -100,6 +102,13 @@ export const ChatInput: React.FC<ChatInputProps> = ({
   React.useEffect(() => {
     adjustTextareaHeight();
   }, [value]);
+
+  // Clear file when parent requests it
+  React.useEffect(() => {
+    if (onClearFile) {
+      onClearFile.current = () => setAttachedFile(null);
+    }
+  }, [onClearFile]);
 
   return (
     <div className="border-t bg-white">

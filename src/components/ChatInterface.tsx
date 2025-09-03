@@ -38,6 +38,7 @@ export const ChatInterface = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [showAuthDialog, setShowAuthDialog] = useState(false);
+  const clearFileRef = useRef<(() => void) | null>(null);
   
   const { user } = useAuth();
   const { toast } = useToast();
@@ -136,8 +137,11 @@ export const ChatInterface = () => {
       }
     }
 
-    // Clear input only after successful processing
+    // Clear input and file only after successful processing
     setInput("");
+    if (clearFileRef.current) {
+      clearFileRef.current();
+    }
 
     // Create message content
     let messageContent = userInput;
@@ -369,6 +373,7 @@ export const ChatInterface = () => {
           onRegenerate={handleRegenerate}
           placeholder="Message Legal Assistant..."
           disabled={!currentChat}
+          onClearFile={clearFileRef}
         />
       </div>
       
