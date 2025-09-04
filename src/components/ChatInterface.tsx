@@ -175,8 +175,11 @@ export const ChatInterface = () => {
         content: msg.content
       }));
 
-      // Prepare input for AI (include file context if available)
+      // Prepare input for AI (provide default message if only file is uploaded)
       let aiInput = userInput;
+      if (!aiInput.trim() && attachedFile) {
+        aiInput = "Please analyze this document.";
+      }
       
       // Get AI response with file data
       const aiResponse = await GeminiService.getLegalAdvice(aiInput, conversationHistory, fileData || undefined);
