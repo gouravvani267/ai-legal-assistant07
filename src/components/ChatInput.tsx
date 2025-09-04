@@ -190,7 +190,6 @@ export const ChatInput: React.FC<ChatInputProps> = ({
           ref={fileInputRef}
           type="file"
           onChange={handleFileChange}
-          accept=".pdf,.doc,.docx,.txt"
           className="hidden"
         />
       </div>
