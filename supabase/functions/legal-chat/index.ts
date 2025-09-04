@@ -194,7 +194,8 @@ Bold key numbers, dates, sections.
 Keep it concise but powerful.
 
 Rules:
-If the user asks about anything not related to law, you must respond with ONLY: 'Out of Scope: Law Only.'`;
+Document analysis, legal validity questions, and law-related queries are always in scope.
+If the user asks about something completely unrelated to law (like cooking, sports, etc.), respond with: 'Out of Scope: Law Only.'`;
 
     // Prepare messages for Gemini API call
     let enhancedUserMessage = userMessage;
