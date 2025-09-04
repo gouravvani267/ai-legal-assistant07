@@ -45,7 +45,7 @@ async function getFileContent(supabase: any, fileUrl: string): Promise<{ content
     // Get file extension
     const extension = filePath.split('.').pop()?.toLowerCase();
     
-    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extension || '')) {
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'].includes(extension || '')) {
       // For images, convert to base64
       const arrayBuffer = await data.arrayBuffer();
       const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
@@ -61,11 +61,12 @@ async function getFileContent(supabase: any, fileUrl: string): Promise<{ content
         type: 'text'
       };
     } else if (extension === 'pdf') {
-      // For PDFs, we'll extract text content (simplified approach)
-      // Note: In a production app, you'd want to use a proper PDF parsing library
+      // For PDFs, convert to base64 so Gemini can analyze it
+      const arrayBuffer = await data.arrayBuffer();
+      const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
       return {
-        content: `[PDF Document: ${filePath}] - Content extraction not fully implemented. Please describe what you see in this document.`,
-        type: 'text'
+        content: base64,
+        type: 'image' // Treat PDF as image for Gemini vision
       };
     } else {
       return {
@@ -237,9 +238,11 @@ rules:If the user asks about anything not related to law, you must respond with 
       const fileContent = await getFileContent(supabase, fileData.url);
       
       if (fileContent.type === 'image') {
-        // Use Gemini's vision model for images
+        // Use Gemini's vision model for images and PDFs
         const extension = fileData.name.split('.').pop()?.toLowerCase();
-        const mimeType = extension === 'png' ? 'image/png' : 'image/jpeg';
+        let mimeType = 'image/jpeg';
+        if (extension === 'png') mimeType = 'image/png';
+        if (extension === 'pdf') mimeType = 'application/pdf';
         
         requestBody.contents = [
           ...messages.slice(0, -1).map((m) => ({
