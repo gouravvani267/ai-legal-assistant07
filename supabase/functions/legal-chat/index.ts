@@ -276,37 +276,68 @@ If the user asks about something completely unrelated to law (like cooking, spor
     console.log('Messages count:', requestBody.contents.length + 1); // +1 for systemInstruction
 
     const geminiModel = 'gemini-1.5-flash';
-    const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify(requestBody),
-    });
+    
+    // Add timeout to prevent CloudFlare timeouts
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 25000); // 25 seconds timeout
+    
+    try {
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestBody),
+        signal: controller.signal,
+      });
+      
+      clearTimeout(timeoutId);
 
-    console.log('Gemini API response status:', response.status);
-    console.log('Gemini API response ok:', response.ok);
+      console.log('Gemini API response status:', response.status);
+      console.log('Gemini API response ok:', response.ok);
 
-    if (!response.ok) {
-      const errorText = await response.text();
-      console.error('Gemini API error:', response.status, errorText);
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error('Gemini API error:', response.status, errorText);
+        return new Response(JSON.stringify({ 
+          error: 'Gemini API error',
+          status: response.status,
+          details: typeof errorText === 'string' ? errorText.slice(0, 500) : 'Unknown error'
+        }), {
+          status: 500,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
+      const data = await response.json();
+      const aiResponse = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
+      console.log('Successfully generated response, length:', aiResponse?.length || 0);
+
+      return new Response(JSON.stringify({ response: aiResponse }), {
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      });
+      
+    } catch (fetchError: any) {
+      clearTimeout(timeoutId);
+      
+      if (fetchError.name === 'AbortError') {
+        console.error('Gemini API request timed out');
+        return new Response(JSON.stringify({ 
+          error: 'The request is taking longer than expected. Please try with a smaller file or simpler question.' 
+        }), {
+          status: 408,
+          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      
+      console.error('Gemini API fetch error:', fetchError);
       return new Response(JSON.stringify({ 
-        error: 'Gemini API error',
-        status: response.status,
-        details: typeof errorText === 'string' ? errorText.slice(0, 500) : 'Unknown error'
+        error: 'Failed to connect to AI service' 
       }), {
-        status: 500,
+        status: 503,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     }
-
-    const data = await response.json();
-    const aiResponse = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
-    console.log('Successfully generated response, length:', aiResponse?.length || 0);
-
-    return new Response(JSON.stringify({ response: aiResponse }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
 
   } catch (error) {
     console.error('Error in legal-chat function:', error);
