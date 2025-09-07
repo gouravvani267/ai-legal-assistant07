@@ -3,12 +3,13 @@ import { PremiumChatMessage } from "./PremiumChatMessage";
 import { PremiumChatInput } from "./PremiumChatInput";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Plus, MessageSquare, Trash2, Edit3, MoreVertical } from "lucide-react";
+import { Plus, MessageSquare, Trash2, Edit3, MoreVertical, Menu, X } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useFileUpload } from "@/hooks/useFileUpload";
 import { useToast } from "@/hooks/use-toast";
 import { AuthDialog } from "./AuthDialog";
 import { GeminiService } from "@/services/geminiService";
+import { useIsMobile } from "@/hooks/use-mobile";
 
 interface Message {
   id: string;
@@ -34,6 +35,8 @@ export const PremiumChatInterface = () => {
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [showAuthDialog, setShowAuthDialog] = useState(false);
   
+  const isMobile = useIsMobile();
+  
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const clearFileRef = useRef<(() => void) | null>(null);
   
@@ -48,6 +51,12 @@ export const PremiumChatInterface = () => {
       createNewChat();
     }
   }, []);
+
+  useEffect(() => {
+    if (isMobile) {
+      setSidebarOpen(false);
+    }
+  }, [isMobile]);
 
   useEffect(() => {
     scrollToBottom();
@@ -212,10 +221,40 @@ export const PremiumChatInterface = () => {
   };
 
   return (
-    <div className="flex h-screen bg-background">
+    <div className="flex h-screen bg-background relative">
+      {/* Mobile Backdrop */}
+      {isMobile && sidebarOpen && (
+        <div 
+          className="fixed inset-0 bg-black/50 z-40 md:hidden" 
+          onClick={() => setSidebarOpen(false)} 
+        />
+      )}
+      
       {/* Sidebar */}
-      <div className={`${sidebarOpen ? 'w-80' : 'w-0'} transition-all duration-300 overflow-hidden border-r border-border/50 bg-background-secondary/50 backdrop-blur-xl`}>
-        <div className="p-4">
+      <div className={`${
+        isMobile 
+          ? sidebarOpen 
+            ? 'fixed left-0 top-0 h-full w-80 z-50' 
+            : 'w-0 -translate-x-full'
+          : sidebarOpen 
+            ? 'w-80' 
+            : 'w-0'
+      } transition-all duration-300 overflow-hidden border-r border-border/50 bg-background-secondary/50 backdrop-blur-xl`}>
+        <div className="p-4 h-full flex flex-col">
+          {isMobile && (
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold">Conversations</h2>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setSidebarOpen(false)}
+                className="h-8 w-8"
+              >
+                <X className="h-4 w-4" />
+              </Button>
+            </div>
+          )}
+          
           <Button 
             onClick={createNewChat}
             className="w-full btn-premium justify-start gap-3 mb-4"
@@ -224,7 +263,7 @@ export const PremiumChatInterface = () => {
             New Conversation
           </Button>
 
-          <div className="space-y-2 max-h-[calc(100vh-12rem)] overflow-y-auto">
+          <div className="space-y-2 flex-1 overflow-y-auto">
             {chats.map((chat) => (
               <div
                 key={chat.id}
@@ -264,43 +303,45 @@ export const PremiumChatInterface = () => {
       {/* Main chat area */}
       <div className="flex-1 flex flex-col">
         {/* Header */}
-        <div className="border-b border-border/50 bg-background-secondary/50 backdrop-blur-xl p-4">
+        <div className="border-b border-border/50 bg-background-secondary/50 backdrop-blur-xl p-3 md:p-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-2 md:gap-3 min-w-0 flex-1">
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={() => setSidebarOpen(!sidebarOpen)}
-                className="h-9 w-9"
+                className="h-8 w-8 md:h-9 md:w-9 flex-shrink-0"
               >
-                <MessageSquare className="h-4 w-4" />
+                <Menu className="h-4 w-4" />
               </Button>
-              <h1 className="text-lg font-semibold">
+              <h1 className="text-base md:text-lg font-semibold truncate">
                 {currentChat?.title || "AI Legal Assistant"}
               </h1>
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={createNewChat}
-              className="glass border-border/50"
-            >
-              <Plus className="h-4 w-4 mr-2" />
-              New Chat
-            </Button>
+            {!isMobile && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={createNewChat}
+                className="glass border-border/50 flex-shrink-0"
+              >
+                <Plus className="h-4 w-4 mr-2" />
+                New Chat
+              </Button>
+            )}
           </div>
         </div>
 
         {/* Messages */}
         <div className="flex-1 overflow-y-auto bg-gradient-mesh">
-          <div className="mx-auto max-w-4xl p-4">
+          <div className="mx-auto max-w-4xl p-2 md:p-4">
             {currentChat?.messages.length === 0 ? (
-              <div className="flex flex-col items-center justify-center h-full text-center py-20">
-                <div className="w-20 h-20 rounded-2xl bg-gradient-primary text-white flex items-center justify-center mb-6 shadow-glow">
-                  <MessageSquare className="h-10 w-10" />
+              <div className="flex flex-col items-center justify-center h-full text-center py-10 md:py-20 px-4">
+                <div className="w-16 h-16 md:w-20 md:h-20 rounded-2xl bg-gradient-primary text-white flex items-center justify-center mb-4 md:mb-6 shadow-glow">
+                  <MessageSquare className="h-8 w-8 md:h-10 md:w-10" />
                 </div>
-                <h2 className="text-2xl font-bold mb-3">Start a conversation</h2>
-                <p className="text-muted-foreground max-w-md">
+                <h2 className="text-xl md:text-2xl font-bold mb-2 md:mb-3">Start a conversation</h2>
+                <p className="text-muted-foreground max-w-md text-sm md:text-base">
                   Ask me anything about law, legal procedures, or get help with legal documents.
                 </p>
               </div>
