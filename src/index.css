@@ -230,4 +230,14 @@
   .glow-primary:hover {
     box-shadow: 0 0 30px hsl(var(--primary) / 0.5);
   }
+
+  /* Prevent zoom on input focus for mobile */
+  @media screen and (max-width: 768px) {
+    input[type="text"],
+    input[type="email"], 
+    input[type="password"],
+    textarea {
+      font-size: 16px !important;
+    }
+  }
 }

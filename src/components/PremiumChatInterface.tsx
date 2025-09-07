@@ -318,17 +318,35 @@ export const PremiumChatInterface = () => {
                 {currentChat?.title || "AI Legal Assistant"}
               </h1>
             </div>
-            {!isMobile && (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={createNewChat}
-                className="glass border-border/50 flex-shrink-0"
-              >
-                <Plus className="h-4 w-4 mr-2" />
-                New Chat
-              </Button>
-            )}
+            <div className="flex items-center gap-2 flex-shrink-0">
+              {!user ? (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setShowAuthDialog(true)}
+                  className="glass border-border/50 text-xs md:text-sm px-2 md:px-3 h-7 md:h-8"
+                >
+                  Sign In
+                </Button>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <span className="text-xs md:text-sm text-muted-foreground truncate max-w-20 md:max-w-none">
+                    {user.email}
+                  </span>
+                </div>
+              )}
+              {!isMobile && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={createNewChat}
+                  className="glass border-border/50"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  New Chat
+                </Button>
+              )}
+            </div>
           </div>
         </div>
 
