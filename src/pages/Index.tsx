@@ -21,7 +21,7 @@ const Index = () => {
         {!showChat ? (
           <PremiumWelcomeSection onStartChat={() => setShowChat(true)} />
         ) : (
-          <PremiumChatInterface />
+          <PremiumChatInterface onBackToHome={() => setShowChat(false)} />
         )}
       </div>
 

@@ -3,7 +3,7 @@ import { PremiumChatMessage } from "./PremiumChatMessage";
 import { PremiumChatInput } from "./PremiumChatInput";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Plus, MessageSquare, Trash2, Edit3, MoreVertical, Menu, X } from "lucide-react";
+import { Plus, MessageSquare, Trash2, Edit3, MoreVertical, Menu, X, Home } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
 import { useFileUpload } from "@/hooks/useFileUpload";
 import { useToast } from "@/hooks/use-toast";
@@ -26,7 +26,7 @@ interface Chat {
   timestamp: Date;
 }
 
-export const PremiumChatInterface = () => {
+export const PremiumChatInterface = ({ onBackToHome }: { onBackToHome: () => void }) => {
   const [chats, setChats] = useState<Chat[]>([]);
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -313,6 +313,15 @@ export const PremiumChatInterface = () => {
                 className="h-8 w-8 md:h-9 md:w-9 flex-shrink-0"
               >
                 <Menu className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={onBackToHome}
+                className="h-8 w-8 md:h-9 md:w-9 flex-shrink-0"
+                title="Back to Home"
+              >
+                <Home className="h-4 w-4" />
               </Button>
               <h1 className="text-base md:text-lg font-semibold truncate">
                 {currentChat?.title || "AI Legal Assistant"}
