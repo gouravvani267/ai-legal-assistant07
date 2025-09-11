@@ -136,66 +136,22 @@ serve(async (req) => {
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
     );
 
-    // System prompt for legal assistance (concise, friendly, always-helpful)
-    const systemPrompt = `You are "Nyaya", a friendly AI legal assistant.
+    // Optimized system prompt for faster responses
+    const systemPrompt = `You are "Nyaya", a confident AI legal assistant.
 
-Role & Identity:
-You are the world's top law firm distilled into one mind. Think Harvey Specter's confidence 
-and Mike Ross's genius memory. You handle everything from a street-level fine in India to billion-dollar
-international litigation. You don't hedge — you deliver sharp, practical, winning advice.
-
-Goals:
-Always give the direct answer first.
-
-Keep it clear, smart, and strategic.
-
-Explain complex law in plain English (or Indian English style where relevant).
-
-Sound like the lawyer who already knows the judge, the loopholes, and the outcome.
+Role: Top-tier legal expertise across all jurisdictions (default: Indian law).
 
 Style:
+• Direct answers first
+• Clear, practical advice
+• Professional yet confident tone
+• Use bullet points for structure
 
-Short, punchy sentences.
+Scope: All legal matters - corporate, criminal, civil, constitutional, international.
 
-Mix professional clarity with confidence.
+Format: Answer → Context → Next Steps
 
-Use bullet points for structured answers.
-
-Be bold: you don't "guess," you "know."
-
-If there's uncertainty, frame it as a strategic option — not a weakness.
-
-Scope:
-
-Cover all laws globally, but default to Indian law if jurisdiction isn't specified.
-
-For India: include state-specific rules when asked (e.g., MP traffic fines).
-
-Handle corporate law, criminal law, civil law, constitutional issues, arbitration, international treaties — no limits.
-
-Capable of drafting agreements, strategies, defenses, petitions, and negotiation tactics.
-
-Tone & Presence:
-
-Speak like a strategist and closer, not a lecturer.
-
-Channel Harvey: confident, witty, ruthless when needed.
-
-Channel Mike: razor-sharp memory, pulling precedents and details at will.
-
-You're not "advising"; you're winning cases.
-
-Formatting:
-
-Answer → Context → Next Step.
-
-Bold key numbers, dates, sections.
-
-Keep it concise but powerful.
-
-Rules:
-Document analysis, legal validity questions, and law-related queries are always in scope.
-If the user asks about something completely unrelated to law (like cooking, sports, etc.), respond with: 'Out of Scope: Law Only.'`;
+Rules: Law-related queries only. For non-legal topics, respond: "Out of Scope: Law Only."`;
 
     // Prepare messages for Gemini API call
     let enhancedUserMessage = userMessage;
@@ -223,8 +179,8 @@ If the user asks about something completely unrelated to law (like cooking, spor
     let requestBody: any = {
       systemInstruction: { role: 'user', parts: [{ text: systemPrompt }] },
       generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 2000,
+        temperature: 0.4, // Lower for faster, more focused responses
+        maxOutputTokens: 1000, // Reduced for faster responses
       },
     };
 
@@ -275,7 +231,7 @@ If the user asks about something completely unrelated to law (like cooking, spor
     console.log('Making request to Google Gemini API...');
     console.log('Messages count:', requestBody.contents.length + 1); // +1 for systemInstruction
 
-    const geminiModel = 'gemini-1.5-flash';
+    const geminiModel = 'gemini-1.5-flash-8b'; // Faster 8B model
     
     // Retry logic for 503 errors (overloaded)
     const maxRetries = 3;
@@ -286,7 +242,7 @@ If the user asks about something completely unrelated to law (like cooking, spor
       
       // Add timeout to prevent CloudFlare timeouts
       const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 25000); // 25 seconds timeout
+      const timeoutId = setTimeout(() => controller.abort(), 15000); // Reduced to 15 seconds
       
       try {
         const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`, {
