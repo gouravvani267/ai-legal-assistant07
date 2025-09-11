@@ -277,28 +277,55 @@ If the user asks about something completely unrelated to law (like cooking, spor
 
     const geminiModel = 'gemini-1.5-flash';
     
-    // Add timeout to prevent CloudFlare timeouts
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 25000); // 25 seconds timeout
+    // Retry logic for 503 errors (overloaded)
+    const maxRetries = 3;
+    let lastError: any = null;
     
-    try {
-      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(requestBody),
-        signal: controller.signal,
-      });
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+      console.log(`Gemini API attempt ${attempt}/${maxRetries}`);
       
-      clearTimeout(timeoutId);
+      // Add timeout to prevent CloudFlare timeouts
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 25000); // 25 seconds timeout
+      
+      try {
+        const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${geminiModel}:generateContent?key=${geminiApiKey}`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify(requestBody),
+          signal: controller.signal,
+        });
+        
+        clearTimeout(timeoutId);
 
-      console.log('Gemini API response status:', response.status);
-      console.log('Gemini API response ok:', response.ok);
+        console.log('Gemini API response status:', response.status);
+        console.log('Gemini API response ok:', response.ok);
 
-      if (!response.ok) {
+        if (response.ok) {
+          const data = await response.json();
+          const aiResponse = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
+          console.log('Successfully generated response, length:', aiResponse?.length || 0);
+
+          return new Response(JSON.stringify({ response: aiResponse }), {
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+
         const errorText = await response.text();
         console.error('Gemini API error:', response.status, errorText);
+        
+        // Check if it's a 503 (overloaded) error and we can retry
+        if (response.status === 503 && attempt < maxRetries) {
+          console.log(`API overloaded, waiting before retry ${attempt + 1}...`);
+          // Exponential backoff: 2s, 4s, 8s
+          const waitTime = Math.pow(2, attempt) * 1000;
+          await new Promise(resolve => setTimeout(resolve, waitTime));
+          continue;
+        }
+        
+        // If not retryable or last attempt, return error
         return new Response(JSON.stringify({ 
           error: 'Gemini API error',
           status: response.status,
@@ -307,37 +334,41 @@ If the user asks about something completely unrelated to law (like cooking, spor
           status: 500,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
+        
+      } catch (fetchError: any) {
+        clearTimeout(timeoutId);
+        lastError = fetchError;
+        
+        if (fetchError.name === 'AbortError') {
+          console.error('Gemini API request timed out');
+          return new Response(JSON.stringify({ 
+            error: 'The request is taking longer than expected. Please try with a smaller file or simpler question.' 
+          }), {
+            status: 408,
+            headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+          });
+        }
+        
+        // If it's a network error and we can retry
+        if (attempt < maxRetries) {
+          console.log(`Network error, waiting before retry ${attempt + 1}...`);
+          const waitTime = Math.pow(2, attempt) * 1000;
+          await new Promise(resolve => setTimeout(resolve, waitTime));
+          continue;
+        }
+        
+        break; // Exit retry loop on last attempt
       }
-
-      const data = await response.json();
-      const aiResponse = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
-      console.log('Successfully generated response, length:', aiResponse?.length || 0);
-
-      return new Response(JSON.stringify({ response: aiResponse }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
-      
-    } catch (fetchError: any) {
-      clearTimeout(timeoutId);
-      
-      if (fetchError.name === 'AbortError') {
-        console.error('Gemini API request timed out');
-        return new Response(JSON.stringify({ 
-          error: 'The request is taking longer than expected. Please try with a smaller file or simpler question.' 
-        }), {
-          status: 408,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      
-      console.error('Gemini API fetch error:', fetchError);
-      return new Response(JSON.stringify({ 
-        error: 'Failed to connect to AI service' 
-      }), {
-        status: 503,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      });
     }
+
+    // If all retries failed, return the last error
+    console.error('All Gemini API retries failed:', lastError);
+    return new Response(JSON.stringify({ 
+      error: 'AI service is temporarily overloaded. Please try again in a moment.' 
+    }), {
+      status: 503,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    });
 
   } catch (error) {
     console.error('Error in legal-chat function:', error);
