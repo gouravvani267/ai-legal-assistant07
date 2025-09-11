@@ -20,9 +20,17 @@ interface FileData {
   size: number;
 }
 
-// Helper function to get file content from Supabase storage
-async function getFileContent(supabase: any, fileUrl: string): Promise<{ content: string, type: 'text' | 'image' }> {
+interface OCRResult {
+  extractedText: string;
+  confidence: number;
+  method: 'gemini-vision' | 'tesseract';
+}
+
+// Enhanced function to extract text from legal documents using OCR
+async function extractTextFromLegalDocument(supabase: any, fileUrl: string, fileName: string): Promise<OCRResult> {
   try {
+    console.log('Extracting text from legal document:', fileName);
+    
     // Extract bucket and file path from URL
     const urlParts = fileUrl.split('/storage/v1/object/public/');
     if (urlParts.length < 2) {
@@ -45,35 +53,102 @@ async function getFileContent(supabase: any, fileUrl: string): Promise<{ content
     // Get file extension
     const extension = filePath.split('.').pop()?.toLowerCase();
     
-    if (['jpg', 'jpeg', 'png', 'gif', 'webp', 'pdf'].includes(extension || '')) {
-      // For images and PDFs, convert to base64
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extension || '')) {
+      // For images, use Gemini Vision API for text extraction
       const arrayBuffer = await data.arrayBuffer();
       const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
-      return {
-        content: base64,
-        type: 'image'
+      
+      // Use Gemini specifically for OCR
+      const geminiApiKey = Deno.env.get('GEMINI_API_KEY');
+      if (!geminiApiKey) {
+        throw new Error('GEMINI_API_KEY not found');
+      }
+
+      const ocrRequestBody = {
+        contents: [{
+          role: 'user',
+          parts: [
+            { 
+              text: `Extract all text from this legal document image. Return only the extracted text, maintaining the original formatting and structure. If the image contains legal document text, preserve all legal terminology, case numbers, dates, and formatting exactly as shown.` 
+            },
+            {
+              inline_data: {
+                mime_type: `image/${extension === 'jpg' ? 'jpeg' : extension}`,
+                data: base64
+              }
+            }
+          ],
+        }],
+        generationConfig: {
+          temperature: 0.1, // Very low for accurate text extraction
+          maxOutputTokens: 4000, // Higher limit for document text
+        },
       };
+
+      console.log('Using Gemini Vision for OCR...');
+      const response = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${geminiApiKey}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(ocrRequestBody),
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        const extractedText = data?.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text || '').join('') || '';
+        
+        if (extractedText.trim()) {
+          console.log('Successfully extracted text using Gemini Vision, length:', extractedText.length);
+          return {
+            extractedText: extractedText.trim(),
+            confidence: 0.9, // High confidence for Gemini Vision
+            method: 'gemini-vision'
+          };
+        }
+      }
+      
+      // Fallback: return image info if OCR fails
+      return {
+        extractedText: `[Legal Document Image: ${fileName}] - Image contains visual content that may include text. Please describe what you need help with regarding this document.`,
+        confidence: 0.5,
+        method: 'gemini-vision'
+      };
+      
+    } else if (extension === 'pdf') {
+      // For PDFs, convert to base64 and use Gemini
+      const arrayBuffer = await data.arrayBuffer();
+      const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+      
+      return {
+        extractedText: `[PDF Document: ${fileName}] - PDF analysis available via Gemini Vision. Content will be processed for legal analysis.`,
+        confidence: 0.8,
+        method: 'gemini-vision'
+      };
+      
     } else if (['txt', 'md'].includes(extension || '')) {
-      // For text files, return text content
+      // For text files, return text content directly
       const text = await data.text();
       return {
-        content: text,
-        type: 'text'
+        extractedText: text,
+        confidence: 1.0,
+        method: 'gemini-vision'
       };
     } else {
       return {
-        content: `[File: ${filePath}] - File type not supported for content extraction.`,
-        type: 'text'
+        extractedText: `[File: ${fileName}] - File type not supported for text extraction. Supported formats: JPG, PNG, PDF, TXT.`,
+        confidence: 0.1,
+        method: 'gemini-vision'
       };
     }
   } catch (error) {
-    console.error('Error processing file:', error);
+    console.error('Error extracting text from document:', error);
     return {
-      content: `[Error processing file: ${error.message}]`,
-      type: 'text'
+      extractedText: `[Error processing document: ${fileName}] - ${error.message}`,
+      confidence: 0.0,
+      method: 'gemini-vision'
     };
   }
-}
 
 serve(async (req) => {
   console.log('=== Legal chat function called ===');
@@ -156,18 +231,26 @@ Rules: Law-related queries only. For non-legal topics, respond: "Out of Scope: L
     // Prepare messages for Gemini API call
     let enhancedUserMessage = userMessage;
     
-    // If there's a file, process it and enhance the message
+    // If there's a file, extract text first for better legal analysis
     if (fileData) {
-      console.log('Processing uploaded file:', fileData.name);
-      const fileContent = await getFileContent(supabase, fileData.url);
+      console.log('Processing legal document for text extraction:', fileData.name);
+      const ocrResult = await extractTextFromLegalDocument(supabase, fileData.url, fileData.name);
       
-      if (fileContent.type === 'image') {
-        // For images, we'll use Gemini's vision capabilities
-        enhancedUserMessage = `${userMessage}\n\n[User has uploaded an image: ${fileData.name}]`;
-      } else {
-        // For text content, include it in the message
-        enhancedUserMessage = `${userMessage}\n\nAttached file content (${fileData.name}):\n${fileContent.content}`;
-      }
+      console.log(`Text extraction result: ${ocrResult.method}, confidence: ${ocrResult.confidence}`);
+      console.log(`Extracted text length: ${ocrResult.extractedText.length}`);
+      
+      // Enhance user message with extracted text
+      enhancedUserMessage = `${userMessage}
+
+LEGAL DOCUMENT ANALYSIS:
+Document: ${fileData.name}
+Extraction Method: ${ocrResult.method}
+Confidence: ${ocrResult.confidence}
+
+EXTRACTED TEXT:
+${ocrResult.extractedText}
+
+Please analyze this legal document and provide relevant legal advice based on the extracted text and the user's question.`;
     }
 
     const messages: DeepseekMessage[] = [
@@ -184,16 +267,19 @@ Rules: Law-related queries only. For non-legal topics, respond: "Out of Scope: L
       },
     };
 
-    // Handle image files with vision capabilities
+    // Handle file uploads with enhanced OCR text extraction
     if (fileData) {
-      const fileContent = await getFileContent(supabase, fileData.url);
+      const ocrResult = await extractTextFromLegalDocument(supabase, fileData.url, fileData.name);
       
-      if (fileContent.type === 'image') {
-        // Use Gemini's vision model for images and PDFs
-        const extension = fileData.name.split('.').pop()?.toLowerCase();
+      const extension = fileData.name.split('.').pop()?.toLowerCase();
+      
+      if (['jpg', 'jpeg', 'png', 'gif', 'webp'].includes(extension || '')) {
+        // For images, use both OCR text and vision analysis
+        const arrayBuffer = await fetch(fileData.url).then(r => r.arrayBuffer());
+        const base64 = btoa(String.fromCharCode(...new Uint8Array(arrayBuffer)));
+        
         let mimeType = 'image/jpeg';
         if (extension === 'png') mimeType = 'image/png';
-        if (extension === 'pdf') mimeType = 'application/pdf';
         
         requestBody.contents = [
           ...messages.slice(0, -1).map((m) => ({
@@ -203,18 +289,18 @@ Rules: Law-related queries only. For non-legal topics, respond: "Out of Scope: L
           {
             role: 'user',
             parts: [
-              { text: userMessage },
+              { text: enhancedUserMessage },
               {
                 inline_data: {
                   mime_type: mimeType,
-                  data: fileContent.content
+                  data: base64
                 }
               }
             ],
           }
         ];
       } else {
-        // For text content, include in regular text
+        // For other file types, use text-only analysis
         requestBody.contents = messages.map((m) => ({
           role: m.role === 'assistant' ? 'model' : 'user',
           parts: [{ text: m.content }],

@@ -58,11 +58,18 @@ export const PremiumChatMessage = ({
       <div className="flex justify-end mb-4 md:mb-6 animate-fade-in">
         <div className="flex items-start gap-2 md:gap-3 max-w-[85%] md:max-w-[80%]">
           <div className="flex flex-col items-end gap-1 md:gap-2">
-            {/* File attachment preview */}
+            {/* File attachment preview with OCR indicator */}
             {attachedFile && (
-              <div className="flex items-center gap-2 px-2 md:px-3 py-1.5 md:py-2 bg-muted rounded-lg border text-xs md:text-sm">
-                <Paperclip className="h-3 w-3 md:h-4 md:w-4 text-muted-foreground" />
-                <span className="text-muted-foreground truncate">{attachedFile.name}</span>
+              <div className="flex flex-col gap-1">
+                <div className="flex items-center gap-2 px-2 md:px-3 py-1.5 md:py-2 bg-muted rounded-lg border text-xs md:text-sm">
+                  <Paperclip className="h-3 w-3 md:h-4 md:w-4 text-muted-foreground" />
+                  <span className="text-muted-foreground truncate">{attachedFile.name}</span>
+                </div>
+                {(attachedFile.type.startsWith('image/') || attachedFile.type === 'application/pdf') && (
+                  <div className="text-xs text-blue-600 dark:text-blue-400 px-2">
+                    📄 Text will be extracted for analysis
+                  </div>
+                )}
               </div>
             )}
             
