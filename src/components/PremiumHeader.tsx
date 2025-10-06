@@ -15,7 +15,7 @@ export const PremiumHeader = ({ onShowPricing, onShowAuth }: PremiumHeaderProps)
     <header className="sticky top-0 z-50 w-full border-b border-border/50 glass backdrop-blur-xl">
       <div className="container flex h-16 items-center">
         <div className="mr-6 flex items-center">
-          <a className="flex items-center space-x-3" href="/">
+          <a className="flex items-center space-x-4" href="/">
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-primary text-white shadow-glow">
               <Scale className="h-5 w-5" />
             </div>
@@ -31,7 +31,7 @@ export const PremiumHeader = ({ onShowPricing, onShowAuth }: PremiumHeaderProps)
         </div>
         
         <div className="flex flex-1 items-center justify-between space-x-4">
-          <nav className="hidden md:flex items-center space-x-6 text-sm font-medium">
+          <nav className="hidden md:flex items-center space-x-4 text-sm font-medium">
             <a
               className="transition-colors hover:text-primary text-muted-foreground"
               href="#features"
@@ -54,7 +54,7 @@ export const PremiumHeader = ({ onShowPricing, onShowAuth }: PremiumHeaderProps)
             </Button>
           </nav>
           
-          <div className="flex items-center space-x-3">
+          <div className="flex items-center space-x-4">
             {!user ? (
               <>
                 <Button 
