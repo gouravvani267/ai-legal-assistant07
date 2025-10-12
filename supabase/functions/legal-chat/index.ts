@@ -317,7 +317,7 @@ Please analyze this legal document and provide relevant legal advice based on th
     console.log('Making request to Google Gemini API...');
     console.log('Messages count:', requestBody.contents.length + 1); // +1 for systemInstruction
 
-    const geminiModel = 'gemini-1.5-flash-8b'; // Faster 8B model
+    const geminiModel = 'gemini-1.5-flash-latest'; // Latest stable flash model
     
     // Retry logic for 503 errors (overloaded)
     const maxRetries = 3;
