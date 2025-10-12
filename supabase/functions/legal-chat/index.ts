@@ -149,6 +149,7 @@ async function extractTextFromLegalDocument(supabase: any, fileUrl: string, file
       method: 'gemini-vision'
     };
   }
+}
 
 serve(async (req) => {
   console.log('=== Legal chat function called ===');
