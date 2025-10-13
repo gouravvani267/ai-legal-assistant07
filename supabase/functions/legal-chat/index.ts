@@ -188,13 +188,13 @@ serve(async (req) => {
       });
     }
 
-    // Check API key (prefer Gemini, fallback to legacy Deepseek var if present)
-    const geminiApiKey = Deno.env.get('GEMINI_API_KEY') || Deno.env.get('DEEPSEEK_API_KEY');
+    // Get Gemini API key
+    const geminiApiKey = Deno.env.get('GEMINI_API_KEY');
 
     console.log('=== API Key Check ===');
-    console.log('GEMINI_API_KEY exists:', !!Deno.env.get('GEMINI_API_KEY'));
+    console.log('GEMINI_API_KEY exists:', !!geminiApiKey);
     console.log('Effective API key length:', geminiApiKey?.length || 0);
-    console.log('Key starts with:', geminiApiKey?.substring(0, 10) || 'NONE');
+    console.log('Key starts with:', geminiApiKey?.substring(0, 20) || 'NONE');
 
     if (!geminiApiKey) {
       console.error('GEMINI_API_KEY not found in environment variables');
