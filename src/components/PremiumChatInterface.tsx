@@ -10,6 +10,8 @@ import { useToast } from "@/hooks/use-toast";
 import { AuthDialog } from "./AuthDialog";
 import { GeminiService } from "@/services/geminiService";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Info, LogOut } from "lucide-react";
 
 interface Message {
   id: string;
@@ -26,7 +28,12 @@ interface Chat {
   timestamp: Date;
 }
 
-export const PremiumChatInterface = ({ onBackToHome }: { onBackToHome: () => void }) => {
+interface PremiumChatInterfaceProps {
+  onBackToHome: () => void;
+  initialPrompt?: string;
+}
+
+export const PremiumChatInterface = ({ onBackToHome, initialPrompt }: PremiumChatInterfaceProps) => {
   const [chats, setChats] = useState<Chat[]>([]);
   const [currentChatId, setCurrentChatId] = useState<string | null>(null);
   const [input, setInput] = useState("");
@@ -34,14 +41,17 @@ export const PremiumChatInterface = ({ onBackToHome }: { onBackToHome: () => voi
   const [isRegenerating, setIsRegenerating] = useState(false);
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [showAuthDialog, setShowAuthDialog] = useState(false);
+  const [jurisdiction, setJurisdiction] = useState<string>(() =>
+    typeof window !== "undefined" ? localStorage.getItem("nyaya-jurisdiction") || "India" : "India"
+  );
   
   const isMobile = useIsMobile();
   
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const clearFileRef = useRef<(() => void) | null>(null);
   
-  const { user } = useAuth();
-  const { uploadFile } = useFileUpload();
+  const { user, signOut } = useAuth();
+  const { uploadFile } = useFileUpload(user?.id);
   const { toast } = useToast();
 
   const currentChat = chats.find(chat => chat.id === currentChatId);
@@ -51,6 +61,19 @@ export const PremiumChatInterface = ({ onBackToHome }: { onBackToHome: () => voi
       createNewChat();
     }
   }, []);
+
+  // Apply initialPrompt from welcome page once
+  const appliedInitialRef = useRef(false);
+  useEffect(() => {
+    if (initialPrompt && !appliedInitialRef.current) {
+      appliedInitialRef.current = true;
+      setInput(initialPrompt);
+    }
+  }, [initialPrompt]);
+
+  useEffect(() => {
+    localStorage.setItem("nyaya-jurisdiction", jurisdiction);
+  }, [jurisdiction]);
 
   useEffect(() => {
     if (isMobile) {
@@ -155,10 +178,16 @@ export const PremiumChatInterface = ({ onBackToHome }: { onBackToHome: () => voi
     setIsLoading(true);
 
     try {
+      const chat = chats.find(c => c.id === chatId);
+      const history = (chat?.messages || []).map(m => ({
+        role: (m.isUser ? "user" : "assistant") as "user" | "assistant",
+        content: m.content,
+      }));
       const aiResponse = await GeminiService.getLegalAdvice(
         input,
-        [],
-        attachedFile ? { name: attachedFile.name, url: fileUrl, size: attachedFile.size } : undefined
+        history,
+        attachedFile ? { name: attachedFile.name, url: fileUrl, size: attachedFile.size } : undefined,
+        jurisdiction
       );
 
       const aiMessage: Message = {
@@ -192,7 +221,18 @@ export const PremiumChatInterface = ({ onBackToHome }: { onBackToHome: () => voi
     
     if (lastUserMessage) {
       try {
-        const aiResponse = await GeminiService.getLegalAdvice(lastUserMessage.content);
+        const priorHistory = currentChat.messages
+          .slice(0, -1)
+          .map(m => ({
+            role: (m.isUser ? "user" : "assistant") as "user" | "assistant",
+            content: m.content,
+          }));
+        const aiResponse = await GeminiService.getLegalAdvice(
+          lastUserMessage.content,
+          priorHistory,
+          undefined,
+          jurisdiction
+        );
         
         const newAiMessage: Message = {
           id: Date.now().toString(),
@@ -328,6 +368,20 @@ export const PremiumChatInterface = ({ onBackToHome }: { onBackToHome: () => voi
               </h1>
             </div>
             <div className="flex items-center gap-2 flex-shrink-0">
+              <Select value={jurisdiction} onValueChange={setJurisdiction}>
+                <SelectTrigger className="h-7 md:h-8 w-[100px] md:w-[130px] text-xs md:text-sm">
+                  <SelectValue placeholder="Jurisdiction" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Auto-detect</SelectItem>
+                  <SelectItem value="India">India</SelectItem>
+                  <SelectItem value="United States">United States</SelectItem>
+                  <SelectItem value="United Kingdom">United Kingdom</SelectItem>
+                  <SelectItem value="European Union">European Union</SelectItem>
+                  <SelectItem value="Canada">Canada</SelectItem>
+                  <SelectItem value="Australia">Australia</SelectItem>
+                </SelectContent>
+              </Select>
               {!user ? (
                 <Button
                   variant="outline"
@@ -339,9 +393,21 @@ export const PremiumChatInterface = ({ onBackToHome }: { onBackToHome: () => voi
                 </Button>
               ) : (
                 <div className="flex items-center gap-2">
-                  <span className="text-xs md:text-sm text-muted-foreground truncate max-w-20 md:max-w-none">
+                  <span className="hidden md:inline text-xs md:text-sm text-muted-foreground truncate max-w-[160px]">
                     {user.email}
                   </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    onClick={async () => {
+                      await signOut();
+                      toast({ title: "Signed out" });
+                    }}
+                    className="h-7 w-7 md:h-8 md:w-8"
+                    title="Sign out"
+                  >
+                    <LogOut className="h-4 w-4" />
+                  </Button>
                 </div>
               )}
               {!isMobile && (
@@ -356,6 +422,11 @@ export const PremiumChatInterface = ({ onBackToHome }: { onBackToHome: () => voi
                 </Button>
               )}
             </div>
+          </div>
+          {/* Disclaimer banner */}
+          <div className="mt-2 flex items-center gap-2 text-[11px] md:text-xs text-muted-foreground bg-muted/40 border border-border/40 rounded-md px-2 py-1">
+            <Info className="h-3 w-3 flex-shrink-0" />
+            <span>Nyaya provides general legal information, not legal advice. Always consult a licensed lawyer for your situation.</span>
           </div>
         </div>
 
