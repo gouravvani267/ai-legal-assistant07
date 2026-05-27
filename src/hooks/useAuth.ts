@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { User } from '@supabase/supabase-js';
+import { lovable } from '@/integrations/lovable';
 
 export const useAuth = () => {
   const [user, setUser] = useState<User | null>(null);
@@ -36,13 +37,10 @@ export const useAuth = () => {
   };
 
   const signInWithGoogle = async () => {
-    const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: 'google',
-      options: {
-        redirectTo: window.location.origin,
-      },
+    const result = await lovable.auth.signInWithOAuth('google', {
+      redirect_uri: window.location.origin,
     });
-    return { data, error };
+    return { data: result, error: (result as any).error ?? null };
   };
 
   const signUp = async (email: string, password: string) => {
