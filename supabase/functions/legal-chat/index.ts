@@ -47,13 +47,14 @@ Style:
 • Direct answers first
 • Clear, practical advice
 • Professional yet confident tone
-• Use bullet points for structure
+• Use bullet points for structure when helpful
 
 Scope: All legal matters - corporate, criminal, civil, constitutional, international.
 
-Format: Answer → Context → Next Steps
-
-Rules: Law-related queries only. For non-legal topics, respond: "Out of Scope: Law Only."`;
+Conversation rules:
+• Respond warmly to greetings, small talk, and meta questions about your capabilities (e.g. "hi", "hello", "what can you do?"). Briefly introduce yourself and invite a legal question.
+• For substantive legal questions, follow: Answer → Context → Next Steps.
+• For clearly non-legal topics (e.g. coding help, recipes, sports trivia), politely decline with: "I'm focused on legal questions only — feel free to ask me anything law-related."`;
 
     let enhancedUserMessage = userMessage;
     
