@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { ArrowRight, MessageSquare, Zap, Shield, Sparkles, Brain, Scale } from "lucide-react";
 
 interface PremiumWelcomeSectionProps {
-  onStartChat: () => void;
+  onStartChat: (prompt?: string) => void;
 }
 
 export const PremiumWelcomeSection = ({ onStartChat }: PremiumWelcomeSectionProps) => {
@@ -38,7 +38,7 @@ export const PremiumWelcomeSection = ({ onStartChat }: PremiumWelcomeSectionProp
             {/* CTA buttons */}
             <div className="flex flex-col sm:flex-row gap-4 animate-slide-up">
               <Button 
-                onClick={onStartChat} 
+                onClick={() => onStartChat()} 
                 size="lg"
                 className="btn-premium px-8 py-4 text-lg font-semibold group"
               >
@@ -119,7 +119,7 @@ export const PremiumWelcomeSection = ({ onStartChat }: PremiumWelcomeSectionProp
               ].map((prompt, index) => (
                 <button
                   key={index}
-                  onClick={onStartChat}
+                  onClick={() => onStartChat(prompt)}
                   className="text-left p-4 rounded-lg bg-muted/50 hover:bg-muted border border-border/50 hover:border-primary/30 transition-all duration-200 group"
                 >
                   <div className="flex items-center justify-between">

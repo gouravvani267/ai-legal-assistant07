@@ -12,7 +12,8 @@ export class GeminiService {
   static async getLegalAdvice(
     userMessage: string, 
     conversationHistory: GeminiMessage[] = [],
-    fileData?: { name: string; url: string; size: number }
+    fileData?: { name: string; url: string; size: number },
+    jurisdiction?: string
   ): Promise<string> {
     try {
       console.log('Invoking Supabase edge function legal-chat with message:', userMessage);
@@ -21,7 +22,8 @@ export class GeminiService {
         body: {
           userMessage,
           conversationHistory: conversationHistory.slice(-10),
-          fileData
+          fileData,
+          jurisdiction,
         }
       });
 
@@ -39,7 +41,8 @@ export class GeminiService {
           body: JSON.stringify({
             userMessage,
             conversationHistory: conversationHistory.slice(-10),
-            fileData
+            fileData,
+            jurisdiction,
           }),
         });
 

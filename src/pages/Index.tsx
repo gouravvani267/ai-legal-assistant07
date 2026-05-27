@@ -7,6 +7,7 @@ import { AuthDialog } from "@/components/AuthDialog";
 const Index = () => {
   const [showChat, setShowChat] = useState(false);
   const [showAuthDialog, setShowAuthDialog] = useState(false);
+  const [initialPrompt, setInitialPrompt] = useState<string | undefined>(undefined);
 
   return (
     <div className="min-h-screen bg-background">
@@ -19,9 +20,9 @@ const Index = () => {
       
       <div className={showChat ? "h-screen" : "min-h-screen"}>
         {!showChat ? (
-          <PremiumWelcomeSection onStartChat={() => setShowChat(true)} />
+          <PremiumWelcomeSection onStartChat={(prompt) => { setInitialPrompt(prompt); setShowChat(true); }} />
         ) : (
-          <PremiumChatInterface onBackToHome={() => setShowChat(false)} />
+          <PremiumChatInterface onBackToHome={() => setShowChat(false)} initialPrompt={initialPrompt} />
         )}
       </div>
 
