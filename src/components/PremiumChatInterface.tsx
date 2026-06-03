@@ -129,7 +129,11 @@ export const PremiumChatInterface = ({ onBackToHome, initialPrompt }: PremiumCha
 
   const handleSubmit = async (attachedFile?: File) => {
     if (!input.trim() && !attachedFile) return;
-    if (!user) {
+    if (attachedFile && !user) {
+      toast({
+        title: "Sign in to attach files",
+        description: "File uploads require an account. You can still chat without signing in.",
+      });
       setShowAuthDialog(true);
       return;
     }
