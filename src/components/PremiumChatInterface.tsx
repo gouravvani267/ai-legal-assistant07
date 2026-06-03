@@ -9,6 +9,7 @@ import { useFileUpload } from "@/hooks/useFileUpload";
 import { useToast } from "@/hooks/use-toast";
 import { AuthDialog } from "./AuthDialog";
 import { GeminiService } from "@/services/geminiService";
+import { createTypewriter } from "@/lib/typewriter";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Info, LogOut } from "lucide-react";
@@ -201,24 +202,27 @@ export const PremiumChatInterface = ({ onBackToHome, initialPrompt }: PremiumCha
           : chat
       ));
 
+      const writer = createTypewriter((slice) => {
+        setChats(prev => prev.map(chat =>
+          chat.id === chatId
+            ? {
+                ...chat,
+                messages: chat.messages.map(m =>
+                  m.id === aiMessageId ? { ...m, content: m.content + slice } : m
+                ),
+              }
+            : chat
+        ));
+      });
+
       await GeminiService.streamLegalAdvice(
         input,
         history,
         attachedFile ? { name: attachedFile.name, url: fileUrl, size: attachedFile.size } : undefined,
         jurisdiction,
-        (delta) => {
-          setChats(prev => prev.map(chat =>
-            chat.id === chatId
-              ? {
-                  ...chat,
-                  messages: chat.messages.map(m =>
-                    m.id === aiMessageId ? { ...m, content: m.content + delta } : m
-                  ),
-                }
-              : chat
-          ));
-        }
+        (delta) => writer.push(delta)
       );
+      await writer.flush();
     } catch (error) {
       toast({
         title: "Error",
@@ -257,24 +261,27 @@ export const PremiumChatInterface = ({ onBackToHome, initialPrompt }: PremiumCha
             : chat
         ));
 
+        const writer = createTypewriter((slice) => {
+          setChats(prev => prev.map(chat =>
+            chat.id === currentChatId
+              ? {
+                  ...chat,
+                  messages: chat.messages.map(m =>
+                    m.id === newAiMessageId ? { ...m, content: m.content + slice } : m
+                  ),
+                }
+              : chat
+          ));
+        });
+
         await GeminiService.streamLegalAdvice(
           lastUserMessage.content,
           priorHistory,
           undefined,
           jurisdiction,
-          (delta) => {
-            setChats(prev => prev.map(chat =>
-              chat.id === currentChatId
-                ? {
-                    ...chat,
-                    messages: chat.messages.map(m =>
-                      m.id === newAiMessageId ? { ...m, content: m.content + delta } : m
-                    ),
-                  }
-                : chat
-            ));
-          }
+          (delta) => writer.push(delta)
         );
+        await writer.flush();
       } catch (error) {
         toast({
           title: "Error",
