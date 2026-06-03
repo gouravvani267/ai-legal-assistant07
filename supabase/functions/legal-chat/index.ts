@@ -135,10 +135,11 @@ Conversation rules:
         'Content-Type': 'application/json',
       },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash',
+        model: 'google/gemini-2.5-flash-lite',
         messages,
         temperature: 0.4,
         max_tokens: 1000,
+        stream: true,
       }),
     });
 
@@ -167,11 +168,14 @@ Conversation rules:
       throw new Error(`AI Gateway error: ${response.status}`);
     }
 
-    const data = await response.json();
-    const aiResponse = data?.choices?.[0]?.message?.content || '';
-
-    return new Response(JSON.stringify({ response: aiResponse }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    // Pass the SSE stream straight through to the client for instant token-by-token rendering.
+    return new Response(response.body, {
+      headers: {
+        ...corsHeaders,
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache, no-transform',
+        'Connection': 'keep-alive',
+      },
     });
 
   } catch (error) {
