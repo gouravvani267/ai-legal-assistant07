@@ -187,25 +187,38 @@ export const PremiumChatInterface = ({ onBackToHome, initialPrompt }: PremiumCha
         role: (m.isUser ? "user" : "assistant") as "user" | "assistant",
         content: m.content,
       }));
-      const aiResponse = await GeminiService.getLegalAdvice(
-        input,
-        history,
-        attachedFile ? { name: attachedFile.name, url: fileUrl, size: attachedFile.size } : undefined,
-        jurisdiction
-      );
 
+      const aiMessageId = (Date.now() + 1).toString();
       const aiMessage: Message = {
-        id: (Date.now() + 1).toString(),
-        content: aiResponse,
+        id: aiMessageId,
+        content: "",
         isUser: false,
         timestamp: new Date(),
       };
-
-      setChats(prev => prev.map(chat => 
-        chat.id === chatId 
+      setChats(prev => prev.map(chat =>
+        chat.id === chatId
           ? { ...chat, messages: [...chat.messages, aiMessage] }
           : chat
       ));
+
+      await GeminiService.streamLegalAdvice(
+        input,
+        history,
+        attachedFile ? { name: attachedFile.name, url: fileUrl, size: attachedFile.size } : undefined,
+        jurisdiction,
+        (delta) => {
+          setChats(prev => prev.map(chat =>
+            chat.id === chatId
+              ? {
+                  ...chat,
+                  messages: chat.messages.map(m =>
+                    m.id === aiMessageId ? { ...m, content: m.content + delta } : m
+                  ),
+                }
+              : chat
+          ));
+        }
+      );
     } catch (error) {
       toast({
         title: "Error",
@@ -231,28 +244,37 @@ export const PremiumChatInterface = ({ onBackToHome, initialPrompt }: PremiumCha
             role: (m.isUser ? "user" : "assistant") as "user" | "assistant",
             content: m.content,
           }));
-        const aiResponse = await GeminiService.getLegalAdvice(
-          lastUserMessage.content,
-          priorHistory,
-          undefined,
-          jurisdiction
-        );
-        
+        const newAiMessageId = Date.now().toString();
         const newAiMessage: Message = {
-          id: Date.now().toString(),
-          content: aiResponse,
+          id: newAiMessageId,
+          content: "",
           isUser: false,
           timestamp: new Date(),
         };
-
-        setChats(prev => prev.map(chat => 
-          chat.id === currentChatId 
-            ? { 
-                ...chat, 
-                messages: [...chat.messages.slice(0, -1), newAiMessage]
-              }
+        setChats(prev => prev.map(chat =>
+          chat.id === currentChatId
+            ? { ...chat, messages: [...chat.messages.slice(0, -1), newAiMessage] }
             : chat
         ));
+
+        await GeminiService.streamLegalAdvice(
+          lastUserMessage.content,
+          priorHistory,
+          undefined,
+          jurisdiction,
+          (delta) => {
+            setChats(prev => prev.map(chat =>
+              chat.id === currentChatId
+                ? {
+                    ...chat,
+                    messages: chat.messages.map(m =>
+                      m.id === newAiMessageId ? { ...m, content: m.content + delta } : m
+                    ),
+                  }
+                : chat
+            ));
+          }
+        );
       } catch (error) {
         toast({
           title: "Error",
