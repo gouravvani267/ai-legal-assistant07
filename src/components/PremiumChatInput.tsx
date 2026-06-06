@@ -30,6 +30,7 @@ export const PremiumChatInput: React.FC<PremiumChatInputProps> = ({
   const [isComposing, setIsComposing] = useState(false);
   const [attachedFile, setAttachedFile] = useState<File | null>(null);
   const [isRecording, setIsRecording] = useState(false);
+  const recognitionRef = useRef<any>(null);
   
   const { user } = useAuth();
   const { toast } = useToast();
@@ -95,16 +96,57 @@ export const PremiumChatInput: React.FC<PremiumChatInputProps> = ({
 
   const handleVoiceInput = () => {
     if (isRecording) {
+      recognitionRef.current?.stop();
       setIsRecording(false);
-      // Stop recording logic would go here
-    } else {
-      setIsRecording(true);
-      // Start recording logic would go here
+      return;
+    }
+
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
       toast({
-        title: "Voice input",
-        description: "Voice input feature coming soon!",
+        title: "Not supported",
+        description: "Voice input isn't supported in this browser. Try Chrome or Edge.",
+        variant: "destructive",
       });
-      setTimeout(() => setIsRecording(false), 2000);
+      return;
+    }
+
+    const recognition = new SpeechRecognition();
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.lang = navigator.language || "en-US";
+
+    const baseText = value;
+
+    recognition.onresult = (event: any) => {
+      let transcript = "";
+      for (let i = 0; i < event.results.length; i++) {
+        transcript += event.results[i][0].transcript;
+      }
+      onChange((baseText ? baseText + " " : "") + transcript);
+    };
+    recognition.onerror = (e: any) => {
+      setIsRecording(false);
+      if (e.error !== "aborted" && e.error !== "no-speech") {
+        toast({
+          title: "Voice input error",
+          description: e.error === "not-allowed"
+            ? "Microphone access denied. Please allow it in your browser settings."
+            : "Couldn't capture audio. Please try again.",
+          variant: "destructive",
+        });
+      }
+    };
+    recognition.onend = () => setIsRecording(false);
+
+    try {
+      recognition.start();
+      recognitionRef.current = recognition;
+      setIsRecording(true);
+    } catch {
+      setIsRecording(false);
     }
   };
 
