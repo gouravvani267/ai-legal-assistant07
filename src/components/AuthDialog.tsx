@@ -79,7 +79,12 @@ export const AuthDialog = ({ open, onOpenChange }: AuthDialogProps) => {
       const { error } = await signInWithGoogle();
       if (error) {
         toast({ title: "Google sign-in failed", description: error.message, variant: "destructive" });
+        return;
       }
+      toast({ title: "Signed in", description: "Welcome!" });
+      onOpenChange(false);
+    } catch (err: any) {
+      toast({ title: "Google sign-in failed", description: err?.message ?? "Please try again.", variant: "destructive" });
     } finally {
       setLoading(false);
     }
