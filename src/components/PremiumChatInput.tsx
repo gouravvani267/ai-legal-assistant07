@@ -300,7 +300,7 @@ export const PremiumChatInput: React.FC<PremiumChatInputProps> = ({
           type="file"
           onChange={handleFileChange}
           className="hidden"
-          accept=".pdf,.doc,.docx,.txt,.md"
+          accept=".pdf,.doc,.docx,.txt,.md,.csv,.json,.log,.png,.jpg,.jpeg,.webp,.gif"
         />
       </div>
     </div>
