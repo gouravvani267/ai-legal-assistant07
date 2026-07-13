@@ -2,6 +2,7 @@ import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { extractText, getDocumentProxy } from "npm:unpdf@0.12.1";
+import mammoth from "npm:mammoth@1.8.0";
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -89,6 +90,7 @@ Conversation rules:
           } else if (data) {
             const extension = (filePath.split('.').pop() || '').toLowerCase();
             let extracted = '';
+            const imageExts = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
 
             if (['txt', 'md', 'csv', 'json', 'log'].includes(extension)) {
               extracted = await data.text();
@@ -97,6 +99,38 @@ Conversation rules:
               const pdf = await getDocumentProxy(buffer);
               const { text } = await extractText(pdf, { mergePages: true });
               extracted = Array.isArray(text) ? text.join('\n') : text;
+            } else if (extension === 'docx') {
+              const buffer = new Uint8Array(await data.arrayBuffer());
+              const result = await mammoth.extractRawText({ buffer });
+              extracted = result.value || '';
+            } else if (imageExts.includes(extension)) {
+              // Use Gemini vision via Lovable Gateway to OCR/describe the image
+              const buf = new Uint8Array(await data.arrayBuffer());
+              let bin = '';
+              for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+              const b64 = btoa(bin);
+              const mime = extension === 'jpg' ? 'image/jpeg' : `image/${extension}`;
+              const visionRes = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
+                method: 'POST',
+                headers: { 'Authorization': `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  model: 'google/gemini-2.5-flash',
+                  messages: [{
+                    role: 'user',
+                    content: [
+                      { type: 'text', text: 'Extract all readable text from this image verbatim. If it is a document/photo of text, output the text only. Otherwise, briefly describe legally relevant content.' },
+                      { type: 'image_url', image_url: { url: `data:${mime};base64,${b64}` } },
+                    ],
+                  }],
+                  temperature: 0,
+                }),
+              });
+              if (visionRes.ok) {
+                const vj = await visionRes.json();
+                extracted = vj?.choices?.[0]?.message?.content ?? '';
+              } else {
+                console.error('Vision OCR failed', visionRes.status, await visionRes.text());
+              }
             }
 
             if (extracted) {
