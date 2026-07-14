@@ -1,15 +1,16 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { Scale, Menu, User, Sparkles, Crown } from "lucide-react";
+import { Scale, User, LogOut } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
+import { useToast } from "@/hooks/use-toast";
 
 interface PremiumHeaderProps {
-  onShowPricing: () => void;
   onShowAuth: () => void;
 }
 
-export const PremiumHeader = ({ onShowPricing, onShowAuth }: PremiumHeaderProps) => {
-  const { user } = useAuth();
+export const PremiumHeader = ({ onShowAuth }: PremiumHeaderProps) => {
+  const { user, signOut } = useAuth();
+  const { toast } = useToast();
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/50 glass backdrop-blur-xl">
@@ -30,31 +31,8 @@ export const PremiumHeader = ({ onShowPricing, onShowAuth }: PremiumHeaderProps)
           </a>
         </div>
         
-        <div className="flex flex-1 items-center justify-between space-x-4">
-          <nav className="hidden md:flex items-center space-x-4 text-sm font-medium">
-            <a
-              className="transition-colors hover:text-primary text-muted-foreground"
-              href="#features"
-            >
-              Features
-            </a>
-            <a
-              className="transition-colors hover:text-primary text-muted-foreground"
-              href="#solutions"
-            >
-              Solutions
-            </a>
-            <Button 
-              variant="ghost" 
-              onClick={onShowPricing}
-              className="text-muted-foreground hover:text-primary"
-            >
-              <Crown className="w-4 h-4 mr-2" />
-              Pricing
-            </Button>
-          </nav>
-          
-          <div className="flex items-center space-x-4">
+        <div className="flex flex-1 items-center justify-end space-x-4">
+          <div className="flex items-center space-x-3">
             {!user ? (
               <>
                 <Button 
@@ -75,24 +53,24 @@ export const PremiumHeader = ({ onShowPricing, onShowAuth }: PremiumHeaderProps)
                 </Button>
               </>
             ) : (
-              <div className="flex items-center gap-3">
-                <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-gradient-primary/10 text-primary text-sm">
-                  <Sparkles className="h-3 w-3" />
-                  Pro Plan
-                </div>
-                <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full">
-                  <User className="h-4 w-4" />
+              <div className="flex items-center gap-2">
+                <span className="hidden sm:inline text-sm text-muted-foreground truncate max-w-[180px]">
+                  {user.email}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-9 w-9"
+                  title="Sign out"
+                  onClick={async () => {
+                    await signOut();
+                    toast({ title: "Signed out" });
+                  }}
+                >
+                  <LogOut className="h-4 w-4" />
                 </Button>
               </div>
             )}
-            
-            <Button 
-              className="md:hidden" 
-              size="icon" 
-              variant="ghost"
-            >
-              <Menu className="h-5 w-5" />
-            </Button>
           </div>
         </div>
       </div>

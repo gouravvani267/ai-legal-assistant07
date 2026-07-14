@@ -45,7 +45,7 @@ serve(async (req) => {
       ? `Default jurisdiction for this conversation: ${jurisdiction}. Apply that jurisdiction unless the user names another.`
       : `Default jurisdiction: Indian law unless the user specifies otherwise.`;
 
-    const systemPrompt = `You are "Nyaya", a confident AI legal assistant.
+    const systemPrompt = `You are a confident AI legal assistant.
 
 Role: Top-tier legal expertise across all jurisdictions.
 ${jurisdictionLine}

@@ -12,8 +12,7 @@ const Index = () => {
   return (
     <div className="min-h-screen bg-background">
       {!showChat && (
-        <PremiumHeader 
-          onShowPricing={() => setShowChat(false)} 
+        <PremiumHeader
           onShowAuth={() => setShowAuthDialog(true)}
         />
       )}
