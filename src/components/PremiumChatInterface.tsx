@@ -43,7 +43,7 @@ export const PremiumChatInterface = ({ onBackToHome, initialPrompt }: PremiumCha
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const [showAuthDialog, setShowAuthDialog] = useState(false);
   const [jurisdiction, setJurisdiction] = useState<string>(() =>
-    typeof window !== "undefined" ? localStorage.getItem("nyaya-jurisdiction") || "India" : "India"
+    typeof window !== "undefined" ? localStorage.getItem("legal-jurisdiction") || localStorage.getItem("nyaya-jurisdiction") || "India" : "India"
   );
   
   const isMobile = useIsMobile();
@@ -73,7 +73,7 @@ export const PremiumChatInterface = ({ onBackToHome, initialPrompt }: PremiumCha
   }, [initialPrompt]);
 
   useEffect(() => {
-    localStorage.setItem("nyaya-jurisdiction", jurisdiction);
+    localStorage.setItem("legal-jurisdiction", jurisdiction);
   }, [jurisdiction]);
 
   useEffect(() => {
@@ -459,7 +459,7 @@ export const PremiumChatInterface = ({ onBackToHome, initialPrompt }: PremiumCha
           {/* Disclaimer banner */}
           <div className="mt-2 flex items-center gap-2 text-[11px] md:text-xs text-muted-foreground bg-muted/40 border border-border/40 rounded-md px-2 py-1">
             <Info className="h-3 w-3 flex-shrink-0" />
-            <span>Nyaya provides general legal information, not legal advice. Always consult a licensed lawyer for your situation.</span>
+            <span>This assistant provides general legal information, not legal advice. Always consult a licensed lawyer for your situation.</span>
           </div>
         </div>
 
