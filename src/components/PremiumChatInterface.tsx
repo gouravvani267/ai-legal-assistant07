@@ -488,14 +488,7 @@ export const PremiumChatInterface = ({ onBackToHome, initialPrompt }: PremiumCha
                     onRegenerate={!message.isUser ? handleRegenerate : undefined}
                   />
                 ))}
-                {(isLoading || isRegenerating) && (
-                  <PremiumChatMessage
-                    content=""
-                    isUser={false}
-                    timestamp={new Date()}
-                    isLoading={true}
-                  />
-                )}
+                {/* Loading state is shown inline within the streaming assistant message */}
                 <div ref={messagesEndRef} />
               </>
             )}

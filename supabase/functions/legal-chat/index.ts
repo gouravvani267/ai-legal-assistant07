@@ -51,7 +51,8 @@ Role: Top-tier legal expertise across all jurisdictions.
 ${jurisdictionLine}
 
 Style:
-• Direct answers first
+• Keep answers SHORT and to the point (aim for 3–6 sentences or a few tight bullets).
+• Direct answers first, no preamble.
 • Clear, practical advice in plain language
 • Professional yet confident tone
 • Use bullet points and short sections when helpful
@@ -172,7 +173,7 @@ Conversation rules:
         model: 'google/gemini-2.5-flash-lite',
         messages,
         temperature: 0.4,
-        max_tokens: 1000,
+        max_tokens: 400,
         stream: true,
       }),
     });

@@ -6,7 +6,7 @@ export function createTypewriter(
   onChar: (next: string) => void,
   opts: { charsPerSecond?: number } = {}
 ) {
-  const cps = opts.charsPerSecond ?? 90;
+  const cps = opts.charsPerSecond ?? 35;
   let pending = "";
   let rafId: number | null = null;
   let lastTick = 0;
