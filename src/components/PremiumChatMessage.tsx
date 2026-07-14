@@ -108,7 +108,7 @@ export const PremiumChatMessage = ({
         <div className="flex flex-col gap-1 md:gap-2 flex-1 min-w-0">
           {/* Message content */}
           <Card className="px-3 md:px-4 py-2 md:py-3 bg-muted/50 border border-border/50 shadow-sm">
-            {isLoading ? (
+            {isLoading || !content ? (
               <div className="flex items-center gap-2">
                 <div className="flex gap-1">
                   <div className="w-1.5 h-1.5 md:w-2 md:h-2 bg-primary rounded-full animate-bounce"></div>
