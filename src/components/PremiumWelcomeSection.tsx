@@ -1,6 +1,6 @@
 import React from "react";
 import { Button } from "@/components/ui/button";
-import { ArrowRight, MessageSquare, Zap, Shield, Brain, Scale, BookOpen } from "lucide-react";
+import { ArrowRight, MessageSquare, Zap, Shield, Brain, BookOpen } from "lucide-react";
 
 interface PremiumWelcomeSectionProps {
   onStartChat: (prompt?: string) => void;
@@ -57,14 +57,6 @@ export const PremiumWelcomeSection = ({ onStartChat }: PremiumWelcomeSectionProp
               >
                 <MessageSquare className="mr-2 h-5 w-5" />
                 Start Conversation
-              </Button>
-              <Button
-                variant="outline"
-                size="lg"
-                className="px-8 py-6 bg-white border border-slate-200 hover:border-indigo-200 hover:bg-slate-50 text-slate-700 font-semibold rounded-2xl"
-              >
-                <Scale className="mr-2 h-5 w-5 text-slate-400" />
-                Learn More
               </Button>
             </div>
             <div className="flex flex-wrap justify-center gap-6 text-sm text-slate-500">
