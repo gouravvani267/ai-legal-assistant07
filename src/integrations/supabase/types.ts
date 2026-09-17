@@ -14,13 +14,130 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      document_chunks: {
+        Row: {
+          chunk_index: number
+          content: string
+          created_at: string
+          document_id: string
+          embedding: string
+          id: string
+          is_shared: boolean
+          owner_id: string | null
+          session_id: string | null
+          token_estimate: number
+        }
+        Insert: {
+          chunk_index: number
+          content: string
+          created_at?: string
+          document_id: string
+          embedding: string
+          id?: string
+          is_shared?: boolean
+          owner_id?: string | null
+          session_id?: string | null
+          token_estimate?: number
+        }
+        Update: {
+          chunk_index?: number
+          content?: string
+          created_at?: string
+          document_id?: string
+          embedding?: string
+          id?: string
+          is_shared?: boolean
+          owner_id?: string | null
+          session_id?: string | null
+          token_estimate?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "document_chunks_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      documents: {
+        Row: {
+          char_count: number
+          chunk_count: number
+          created_at: string
+          error_message: string | null
+          id: string
+          is_shared: boolean
+          mime_type: string | null
+          name: string
+          owner_id: string | null
+          session_id: string | null
+          size_bytes: number | null
+          status: string
+          storage_bucket: string
+          storage_path: string
+          updated_at: string
+        }
+        Insert: {
+          char_count?: number
+          chunk_count?: number
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          is_shared?: boolean
+          mime_type?: string | null
+          name: string
+          owner_id?: string | null
+          session_id?: string | null
+          size_bytes?: number | null
+          status?: string
+          storage_bucket?: string
+          storage_path: string
+          updated_at?: string
+        }
+        Update: {
+          char_count?: number
+          chunk_count?: number
+          created_at?: string
+          error_message?: string | null
+          id?: string
+          is_shared?: boolean
+          mime_type?: string | null
+          name?: string
+          owner_id?: string | null
+          session_id?: string | null
+          size_bytes?: number | null
+          status?: string
+          storage_bucket?: string
+          storage_path?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
     }
     Functions: {
-      [_ in never]: never
+      match_document_chunks: {
+        Args: {
+          filter_document_id?: string
+          filter_owner_id?: string
+          filter_session_id?: string
+          include_shared?: boolean
+          match_count?: number
+          query_embedding: string
+        }
+        Returns: {
+          chunk_index: number
+          content: string
+          document_id: string
+          document_name: string
+          id: string
+          similarity: number
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

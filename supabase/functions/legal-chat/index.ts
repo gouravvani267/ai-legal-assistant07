@@ -1,44 +1,89 @@
 import "https://deno.land/x/xhr@0.1.0/mod.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { extractText, getDocumentProxy } from "npm:unpdf@0.12.1";
-import mammoth from "npm:mammoth@1.8.0";
-
-const corsHeaders = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS',
-};
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { CHAT_MODEL, corsHeaders, embedTexts, GATEWAY } from "../_shared/rag.ts";
 
 interface Message {
-  role: 'user' | 'assistant' | 'system';
+  role: "user" | "assistant" | "system";
   content: string;
 }
 
-interface FileData {
-  name: string;
-  url: string;
-  size: number;
-}
-
 serve(async (req) => {
-  if (req.method === 'OPTIONS') {
+  if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
   }
 
   try {
-    const { userMessage, conversationHistory = [], fileData, jurisdiction } = await req.json();
-    
+    const {
+      userMessage,
+      conversationHistory = [],
+      jurisdiction,
+      sessionId,
+      documentId,
+    } = await req.json();
+
     if (!userMessage) {
-      return new Response(JSON.stringify({ error: 'Message is required' }), {
+      return new Response(JSON.stringify({ error: "Message is required" }), {
         status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
-    if (!LOVABLE_API_KEY) {
-      throw new Error('LOVABLE_API_KEY not configured');
+    const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
+    if (!LOVABLE_API_KEY) throw new Error("LOVABLE_API_KEY not configured");
+
+    const admin = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "",
+    );
+
+    // Resolve the signed-in user when a real user token is present.
+    let ownerId: string | null = null;
+    const token = (req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "");
+    if (token) {
+      const { data } = await admin.auth.getUser(token);
+      ownerId = data?.user?.id ?? null;
+    }
+
+    // ---------- RETRIEVAL ----------
+    let context = "";
+    const sources: { name: string; chunk: number; similarity: number }[] = [];
+
+    if (sessionId || ownerId || documentId) {
+      try {
+        const [queryEmbedding] = await embedTexts([userMessage], LOVABLE_API_KEY);
+        const { data: matches, error: matchError } = await admin.rpc("match_document_chunks", {
+          query_embedding: JSON.stringify(queryEmbedding),
+          match_count: 6,
+          filter_owner_id: ownerId,
+          filter_session_id: sessionId ?? null,
+          include_shared: true,
+          filter_document_id: documentId ?? null,
+        });
+
+        if (matchError) {
+          console.error("retrieval failed", matchError);
+        } else if (Array.isArray(matches) && matches.length > 0) {
+          const relevant = matches.filter((m: any) => (m.similarity ?? 0) > 0.35);
+          const chosen = relevant.length > 0 ? relevant : (documentId ? matches.slice(0, 3) : []);
+          if (chosen.length > 0) {
+            context = chosen
+              .map((m: any, i: number) =>
+                `[${i + 1}] ${m.document_name} (part ${m.chunk_index + 1}):\n${m.content}`
+              )
+              .join("\n\n---\n\n");
+            for (const m of chosen) {
+              sources.push({
+                name: m.document_name,
+                chunk: m.chunk_index,
+                similarity: Number(m.similarity ?? 0),
+              });
+            }
+          }
+        }
+      } catch (e) {
+        console.error("retrieval error", e);
+      }
     }
 
     const jurisdictionLine = jurisdiction && jurisdiction !== "auto"
@@ -53,173 +98,87 @@ ${jurisdictionLine}
 Style:
 • Keep answers SHORT and to the point (aim for 3–6 sentences or a few tight bullets).
 • Direct answers first, no preamble.
-• Clear, practical advice in plain language
-• Professional yet confident tone
-• Use bullet points and short sections when helpful
-• Cite specific statutes, sections, or case names when relevant (e.g. "IPC §420", "Contract Act 1872, §73", "Companies Act 2013, §149"). Never fabricate citations — if unsure, say so.
+• Clear, practical advice in plain language.
+• Cite specific statutes, sections, or case names when relevant (e.g. "IPC §420", "Contract Act 1872, §73"). Never fabricate citations — if unsure, say so.
+
+Using retrieved context:
+• When a RETRIEVED CONTEXT block is present, answer primarily from it and reference the source markers like [1], [2].
+• If the context does not cover the question, say so briefly and then answer from general legal knowledge.
+• When no context is provided, answer normally from your own legal knowledge.
 
 Conversation rules:
-• Respond warmly to greetings and small talk (e.g. "hi", "hello", "what can you do?"). Briefly introduce yourself and invite a legal question.
-• For substantive legal questions follow this structure: Answer → Context / Reasoning → Relevant Law (citations) → Next Steps.
-• For clearly non-legal topics (coding help, recipes, sports trivia), politely decline with: "I'm focused on legal questions only — feel free to ask me anything law-related."
-• Always end substantive legal answers with a one-line reminder: "_This is general information, not legal advice. Consult a licensed lawyer for your specific situation._"`;
+• Respond warmly to greetings and small talk. Briefly introduce yourself and invite a legal question.
+• For clearly non-legal topics, politely decline with: "I'm focused on legal questions only — feel free to ask me anything law-related."
+• Always end substantive legal answers with: "_This is general information, not legal advice. Consult a licensed lawyer for your specific situation._"`;
 
-    let enhancedUserMessage = userMessage;
-
-    // Handle file if provided
-    if (fileData) {
-      try {
-        const supabase = createClient(
-          Deno.env.get('SUPABASE_URL') ?? '',
-          Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? ''
-        );
-
-        // Accept signed, public, or raw bucket paths
-        let bucket = '';
-        let filePath = '';
-        const publicMatch = fileData.url.match(/\/storage\/v1\/object\/(?:public|sign)\/([^/]+)\/(.+?)(?:\?|$)/);
-        if (publicMatch) {
-          bucket = publicMatch[1];
-          filePath = decodeURIComponent(publicMatch[2]);
-        }
-
-        if (bucket && filePath) {
-          const { data, error } = await supabase.storage.from(bucket).download(filePath);
-          if (error) {
-            console.error('Storage download error:', error);
-            enhancedUserMessage = `${userMessage}\n\n[Attached: ${fileData.name} — could not be read]`;
-          } else if (data) {
-            const extension = (filePath.split('.').pop() || '').toLowerCase();
-            let extracted = '';
-            const imageExts = ['png', 'jpg', 'jpeg', 'webp', 'gif'];
-
-            if (['txt', 'md', 'csv', 'json', 'log'].includes(extension)) {
-              extracted = await data.text();
-            } else if (extension === 'pdf') {
-              const buffer = new Uint8Array(await data.arrayBuffer());
-              const pdf = await getDocumentProxy(buffer);
-              const { text } = await extractText(pdf, { mergePages: true });
-              extracted = Array.isArray(text) ? text.join('\n') : text;
-            } else if (extension === 'docx') {
-              const buffer = new Uint8Array(await data.arrayBuffer());
-              const result = await mammoth.extractRawText({ buffer });
-              extracted = result.value || '';
-            } else if (imageExts.includes(extension)) {
-              // Use Gemini vision via Lovable Gateway to OCR/describe the image
-              const buf = new Uint8Array(await data.arrayBuffer());
-              let bin = '';
-              for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
-              const b64 = btoa(bin);
-              const mime = extension === 'jpg' ? 'image/jpeg' : `image/${extension}`;
-              const visionRes = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
-                method: 'POST',
-                headers: { 'Authorization': `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  model: 'google/gemini-2.5-flash',
-                  messages: [{
-                    role: 'user',
-                    content: [
-                      { type: 'text', text: 'Extract all readable text from this image verbatim. If it is a document/photo of text, output the text only. Otherwise, briefly describe legally relevant content.' },
-                      { type: 'image_url', image_url: { url: `data:${mime};base64,${b64}` } },
-                    ],
-                  }],
-                  temperature: 0,
-                }),
-              });
-              if (visionRes.ok) {
-                const vj = await visionRes.json();
-                extracted = vj?.choices?.[0]?.message?.content ?? '';
-              } else {
-                console.error('Vision OCR failed', visionRes.status, await visionRes.text());
-              }
-            }
-
-            if (extracted) {
-              const trimmed = extracted.length > 20000 ? extracted.slice(0, 20000) + '\n...[truncated]' : extracted;
-              enhancedUserMessage = `${userMessage || 'Please analyze this document.'}\n\nDOCUMENT (${fileData.name}):\n"""\n${trimmed}\n"""`;
-            } else {
-              enhancedUserMessage = `${userMessage}\n\n[Attached: ${fileData.name} — unsupported format for text extraction]`;
-            }
-          }
-        }
-      } catch (e) {
-        console.error('File handling failed:', e);
-        enhancedUserMessage = `${userMessage}\n\n[Attached: ${fileData.name} — extraction error]`;
-      }
-    }
-
-    // Normalize incoming history (support {role,content} with role mapped from assistant/user/system)
     const safeHistory: Message[] = (Array.isArray(conversationHistory) ? conversationHistory : [])
-      .filter((m: any) => m && typeof m.content === 'string' && m.content.length > 0)
+      .filter((m: any) => m && typeof m.content === "string" && m.content.length > 0)
       .map((m: any) => ({
-        role: m.role === 'assistant' || m.role === 'system' ? m.role : 'user',
+        role: m.role === "assistant" || m.role === "system" ? m.role : "user",
         content: m.content,
       }))
       .slice(-10);
 
+    const finalUserMessage = context
+      ? `RETRIEVED CONTEXT (from the user's documents):\n"""\n${
+        context.length > 18000 ? context.slice(0, 18000) + "\n...[truncated]" : context
+      }\n"""\n\nQUESTION: ${userMessage}`
+      : userMessage;
+
     const messages: Message[] = [
-      { role: 'system', content: systemPrompt },
+      { role: "system", content: systemPrompt },
       ...safeHistory,
-      { role: 'user', content: enhancedUserMessage }
+      { role: "user", content: finalUserMessage },
     ];
 
-    const response = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
-      method: 'POST',
+    const response = await fetch(`${GATEWAY}/chat/completions`, {
+      method: "POST",
       headers: {
-        'Authorization': `Bearer ${LOVABLE_API_KEY}`,
-        'Content-Type': 'application/json',
+        Authorization: `Bearer ${LOVABLE_API_KEY}`,
+        "Content-Type": "application/json",
       },
       body: JSON.stringify({
-        model: 'google/gemini-2.5-flash-lite',
+        model: CHAT_MODEL,
         messages,
         temperature: 0.4,
-        max_tokens: 400,
+        max_tokens: context ? 700 : 400,
         stream: true,
       }),
     });
 
     if (!response.ok) {
       const errorText = await response.text();
-      console.error('AI Gateway error:', response.status, errorText);
-      
-      if (response.status === 429) {
-        return new Response(JSON.stringify({ 
-          error: 'Too many requests. Please wait a moment and try again.' 
-        }), {
-          status: 429,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
-      
-      if (response.status === 402) {
-        return new Response(JSON.stringify({ 
-          error: 'AI usage limit reached. Please add credits to continue.' 
-        }), {
-          status: 402,
-          headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-        });
-      }
+      console.error("AI Gateway error:", response.status, errorText);
 
+      if (response.status === 429) {
+        return new Response(
+          JSON.stringify({ error: "Too many requests. Please wait a moment and try again." }),
+          { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
+      if (response.status === 402) {
+        return new Response(
+          JSON.stringify({ error: "AI usage limit reached. Please add credits to continue." }),
+          { status: 402, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+        );
+      }
       throw new Error(`AI Gateway error: ${response.status}`);
     }
 
-    // Pass the SSE stream straight through to the client for instant token-by-token rendering.
     return new Response(response.body, {
       headers: {
         ...corsHeaders,
-        'Content-Type': 'text/event-stream',
-        'Cache-Control': 'no-cache, no-transform',
-        'Connection': 'keep-alive',
+        "Content-Type": "text/event-stream",
+        "Cache-Control": "no-cache, no-transform",
+        "Connection": "keep-alive",
+        "X-Rag-Sources": encodeURIComponent(JSON.stringify(sources)),
       },
     });
-
   } catch (error) {
-    console.error('Error in legal-chat function:', error);
-    return new Response(JSON.stringify({ 
-      error: 'Failed to get legal advice. Please try again.' 
-    }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    });
+    console.error("Error in legal-chat function:", error);
+    return new Response(
+      JSON.stringify({ error: "Failed to get legal advice. Please try again." }),
+      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+    );
   }
 });

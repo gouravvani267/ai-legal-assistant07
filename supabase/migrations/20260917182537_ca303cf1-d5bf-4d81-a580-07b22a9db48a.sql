@@ -1,0 +1,2 @@
+revoke execute on function public.match_document_chunks(vector, int, uuid, text, boolean, uuid) from anon, authenticated, public;
+grant execute on function public.match_document_chunks(vector, int, uuid, text, boolean, uuid) to service_role;
