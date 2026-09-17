@@ -1,17 +1,19 @@
 ## Goal
-Let visitors use the chatbot without signing in. Auth becomes optional (still available for those who want it).
 
-## Changes
+Save the architecture writeup (already drafted and shown in chat) as a downloadable file so it can be reviewed offline before an interview. No app code changes.
 
-**`src/components/PremiumChatInterface.tsx`**
-- Remove the `if (!user) { setShowAuthDialog(true); return; }` block in `handleSubmit` so unsigned users can send messages.
-- File attachments require Supabase storage auth — if no `user`, gate just the file-upload path: show a toast/auth prompt only when an unsigned user tries to attach a file, while plain text chat works freely.
-- Keep the existing header "Sign in" button so users can still log in optionally.
+## Deliverable
 
-**No backend changes**
-- `legal-chat` edge function already runs without JWT verification, so anonymous calls already work.
-- Chats live in component state, which is fine for anonymous sessions (no persistence across reloads — matches current behavior for signed-in users too).
+`AI Legal Assistant — Architecture & Interview Prep` written to Files as a markdown document containing:
 
-## Out of scope
-- Persisting anonymous chat history to the database.
-- Anonymous file uploads (would require a public storage bucket + rate limiting).
+- One-line pitch and system diagram (browser → cloud → AI gateway)
+- Model table: `google/gemini-2.5-flash-lite` for chat, `google/gemini-2.5-flash` for image OCR, with settings and the reason each was chosen
+- Request lifecycle for the `legal-chat` edge function (validate → download → extract → truncate 20k → build messages → stream)
+- Retrieval section stating plainly that there is no vector DB, no embeddings and no chunking, what extractive context injection is, why it was the right v1 call, and where it breaks
+- Memory/state table, latency engineering (SSE passthrough, typewriter buffer, backoff retry, 400-token cap), security and privacy notes
+- A concrete upgrade path to real RAG: chunk 500–1500 chars with overlap, embed with `google/gemini-embedding-2`, store in pgvector, HNSW on a `halfvec(3072)` cast, cosine-distance `match_documents` function, hybrid with `tsvector`, and a small golden-set eval
+- Likely interview questions with the answers to give, plus a "don't claim these" list
+
+## After approval
+
+The file appears in Files and can be downloaded or printed. Nothing in the running app changes.
