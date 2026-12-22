@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797935877225,
+      "tag": "0000_remove_anonymous_uploadfile_reads",
+      "breakpoints": true
+    }
+  ]
+}

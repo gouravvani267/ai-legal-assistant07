@@ -1,0 +1,1 @@
+DROP POLICY IF EXISTS "Anonymous visitors can read the anon folder" ON storage.objects;
